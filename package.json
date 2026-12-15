@@ -1,6 +1,6 @@
 {
   "name": "dsh-quickbar",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Global hotkey for DeepSeek Harness (macOS): a lightweight always-on-top quick-input popup with workspace, model and reasoning-effort pickers. Press ⌘⇧Space, type, Enter — the main window opens with the answer.",
   "type": "module",
   "main": "./index.js",
@@ -19,7 +19,7 @@
     "macos"
   ],
   "engines": {
-    "dsh": ">=0.2.1-rc.2 <0.3.0-0"
+    "dsh": ">=0.2.1-rc.2 <0.4.0-0"
   },
   "exports": {
     ".": "./index.js",
@@ -53,7 +53,7 @@
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-typert-protocol": ">=0.1.7-alpha.0 <0.3.0-0",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.1.7-alpha.0 <0.4.0-0",
     "@deepseek-ai/schemastery": "^3.18.4",
     "@deepseek-ai/cordis": "^4.0.4"
   }

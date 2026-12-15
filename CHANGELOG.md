@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.1 — 2026-12-15
+
+Compatibility release for DeepSeek Harness 0.3.x (verified on 0.3.0-rc.2).
+
+### Client
+- Model catalog now comes from the `models` Remote namespace
+  (`ctx.remote.models.catalog()`, injected as `remote.models`) instead of the
+  removed `remote.session.modelCatalog()`. Group/model/reasoning shapes are
+  unchanged, so the picker and selection normalization work as before.
+
+### Packaging
+- `engines.dsh` widened to `>=0.2.1-rc.2 <0.4.0-0`.
+- `@deepseek-ai/dsh-typert-protocol` peer dependency widened to `<0.4.0-0`.
+
 ## 0.2.0 — 2026-11-04
 
 Interaction and reliability pass on the native quick-input popup.

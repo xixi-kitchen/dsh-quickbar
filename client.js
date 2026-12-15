@@ -6,7 +6,8 @@
  * sends the typed text to the current Session (or creates one), and contributes
  * a settings page for the hotkey / behavior.
  *
- * Verified against the installed Harness (2026-10-29):
+ * Verified against the installed Harness (2026-12-15, DSH 0.3.0-rc.2: model catalog
+ * moved to the `models` Remote namespace; React 19 runtime):
  * - `window.__ModuleLoader__.load({ id, factory(require) })` with `id` equal to
  *   the package name; `require('react')` is available (same shape as
  *   @zzerx/dsh-plugin-notes/lib/client.js).
@@ -3047,7 +3048,7 @@ window.__ModuleLoader__.load({
         mountPromise: null,
         mountError: null,
         workspacesSvc: null,
-        remoteSession: null,
+        remoteModels: null,
         modelDirectories: null,
         fileUpload: null,
         catalog: { status: 'idle', groups: [], default: null, error: null },
@@ -3690,7 +3691,7 @@ window.__ModuleLoader__.load({
 
       /** Load the Host-generation model catalog once; retry when the caller asks for it. */
       function ensureModelCatalog(force) {
-        if (env.remoteSession === null) {
+        if (env.remoteModels === null) {
           store.set({ modelStatus: 'unavailable' });
           return Promise.resolve();
         }
@@ -3701,7 +3702,7 @@ window.__ModuleLoader__.load({
         const previous = currentCatalog();
         setCatalog({ status: 'loading', groups: Array.isArray(previous.groups) ? previous.groups : [], default: previous.default, error: null });
         const promise = Promise.resolve().then(function () {
-          return env.remoteSession.modelCatalog();
+          return env.remoteModels.catalog();
         }).then(function (result) {
           if (env.catalogGeneration !== generation) return;
           if (result === null || result === undefined || result.ok !== true) {
@@ -3882,7 +3883,7 @@ window.__ModuleLoader__.load({
       function overlayOpened() {
         store.set({ popover: null });
         resolveWorkspaceSelection();
-        if (env.remoteSession !== null) {
+        if (env.remoteModels !== null) {
           if (currentCatalog().status === 'ready') resolveModelDefaults();
           else ensureModelCatalog(false);
         }
@@ -3978,7 +3979,7 @@ window.__ModuleLoader__.load({
           }
           resolveWorkspaceSelection();
         }
-        if (env.remoteSession === null) return;
+        if (env.remoteModels === null) return;
         await settleWithin(ensureModelCatalog(false), 5000);
         if (env.disposed) return;
         const groups = catalogGroups();
@@ -4501,9 +4502,10 @@ window.__ModuleLoader__.load({
         publishWorkspaces();
       });
 
-      // Model catalog + per-session model selection.
-      ctx.inject(['remote', 'remote.session', 'modelDirectories'], function (child) {
-        env.remoteSession = child.remote.session;
+      // Model catalog + per-session model selection. DSH >=0.2.3-alpha.3 publishes
+      // the catalog under the `models` Remote namespace (was remote.session.modelCatalog()).
+      ctx.inject(['remote', 'remote.models', 'modelDirectories'], function (child) {
+        env.remoteModels = child.remote.models;
         env.modelDirectories = child.modelDirectories;
         store.set({ modelStatus: 'ready' });
         if (store.getSnapshot().open) ensureModelCatalog(false);

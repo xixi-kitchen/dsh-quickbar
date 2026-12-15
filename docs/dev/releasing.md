@@ -17,7 +17,7 @@
 ```json
 { "version": "0.2.1", "publishTimestamp": 0,
   "source": { "type": "npm" },
-  "engines": { "dsh": ">=0.2.1-rc.2 <0.3.0-0" } }
+  "engines": { "dsh": ">=0.2.1-rc.2 <0.4.0-0" } }
 ```
 
 ## 3. 提交与标签

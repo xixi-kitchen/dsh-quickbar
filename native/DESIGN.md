@@ -17,7 +17,7 @@
 |---|---|
 | 卡片宽度 | **720 pt**（小屏限 `min(720, 屏宽 - 96)`，最小 460，最低 320） |
 | 圆角 | **20 pt**；由一层普通 `NSView`（`_cardContainer`，layer-backed、`cornerRadius=20`、`masksToBounds=YES`）负责裁剪与承载系统窗口阴影 |
-| 材质层 | `NSVisualEffectView`（`.popover` / behindWindow / active）作为 `_cardContainer` 的子视图铺满；**不能直接作为 window.contentView**，否则窗口阴影和背景层在圆角外留下直角 |
+| 卡片背景 | 普通自绘 `QBCardBackgroundView`（`_cardView`）作为 `_cardContainer` 的子视图铺满，绘制 DSH 的 `bg-layer-1` 纯色 + `border-l2` 0.5pt 细边；**不再使用 `NSVisualEffectView`/vibrancy**，否则桌面颜色会透进卡片，无法与 DSH 实色一致 |
 | 内边距 | 水平 **28 pt**、垂直 **24 pt**；行间距 **16 pt** |
 | 选择器行 | 高 **32 pt**，pill 间距 10 pt；宽度比例 32% / 44% / 剩余（工作区/模型/思考） |
 | 输入区 | 最小高度 **88 pt**，行高 15pt 字体 + 3pt lineSpacing，最多 5 行后内部滚动；圆角 **14 pt** |
@@ -26,22 +26,40 @@
 | 空态卡片高度 | 2×24 + 32 + 16 + 88 + 16 + 32 = **232 pt** |
 | 位置 | 屏幕可见区域上 1/3 居中；记住上次拖动位置（NSUserDefaults `quickbar.popup.origin`） |
 
-## 3. 材质、层次、颜色
+## 3. 颜色：与 DSH 设计 token 死对齐
 
-- **材质**：`NSVisualEffectView`，`material = .popover`，`blendingMode = .behindWindow`，
-  `state = .active`，置于圆角裁剪容器内。前景全部使用系统语义色。
-- **海拔只声明一次**：使用 AppKit 系统窗口阴影（`hasShadow`），圆角外不得出现
-  直角阴影/底色。**不添加任何 layer 外边框**。
-- **颜色语义**（AppKit 语义色，自动适配深浅色/强调色）：
-  - 输入文字 `labelColor`；占位符 `placeholderTextColor`；
-  - 次级文字（选择器标签、快捷键提示）`secondaryLabelColor`；禁用 `tertiaryLabelColor`；
-  - 强调色只用于：可发送时的发送按钮底色（`controlAccentColor`）、发送中 spinner；
-  - 错误 `systemRed`；成功态用 `systemGreen`（仅 150ms 已发送反馈）。
-- **输入区不用描边**：比卡片更深一层的填充色标识输入区——浅色 5% 黑、深色 20% 黑；
-  聚焦时各再加深 3.5% / 6%，不加边框、不加外层 focus ring。
-- **选择器 Pill**：静止 8% `labelColor`，hover 12%；圆角为高度一半（16pt）。
-- **缩略图**：72×72、圆角 10、深色底 18% + 1px separator；hover 显示移除按钮。
-- **粘图入口**：底栏左侧「⌘V 粘图」是可点击的 borderless 按钮（手动粘贴兜底）。
+颜色**不再取 AppKit 语义色**（`controlAccentColor`/`systemGreenColor`/`labelColor` 等），而是从正在运行的
+DSH 0.3.0-rc.2 主题源码
+`@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css`
+（`body { … }` 浅色与 `body[data-ds-dark-theme] { … }` 深色）逐项抄录为 `QBPaletteRole` → `qb_dsh_palette(role, appearance)`。
+卡片是纯色平涂，不使用 `NSVisualEffectView`，因此不会混入桌面/壁纸颜色。浅/深色由 helper 的有效外观自动选择；
+`QUICKBAR_APPEARANCE=light|dark` 可强制预览（仅调试用）。
+
+| 元素 | DSH token（浅色） | 浅色值 | DSH token（深色） | 深色值 |
+|---|---|---|---|---|
+| 卡片底色 | `bg-layer-1` → `neutral-bluish-00` | `#FFFFFF` | `bg-layer-1` → `neutral-bluish-875` | `rgb(35,35,36)` `#232324` |
+| 卡片细边 | `border-l2` | `rgba(0,0,0,.10)` | `border-l2` | `rgba(255,255,255,.12)` |
+| 输入区（静息） | `neutral-bluish-60` | `rgb(245,246,247)` | `neutral-bluish-900` | `rgb(27,27,28)` `#1B1B1C` |
+| 输入区（聚焦） | `neutral-bluish-75` | `rgb(241,243,245)` | `neutral-bluish-950` | `rgb(21,21,23)` `#151517` |
+| 选择器 Pill 静止 / hover | `interactive-bg-hover` / `-active` | `rgba(38,49,72,.06)` / `.10` | `interactive-bg-hover` / `-active` | `rgba(255,255,255,.08)` / `.14` |
+| 主文字（输入、pill 选中值） | `label-primary` → `neutral-bluish-1000` | `rgb(15,17,21)` `#0F1115` | `label-primary` → `neutral-bluish-50` | `rgb(249,250,251)` `#F9FAFB` |
+| 次级文字（⌘V 粘图/提示） | `label-secondary` → `neutral-bluish-700` | `rgb(97,102,107)` `#61666B` | `label-secondary` → `neutral-bluish-300` | `rgb(207,211,214)` `#CFD3D6` |
+| 三级文字（标签、占位符、chevron、底栏提示） | `label-tertiary` → `neutral-bluish-600` | `rgb(129,133,140)` `#81858C` | `label-tertiary` → `neutral-bluish-400` | `rgb(173,178,184)` `#ADB2B8` |
+| 发送按钮底色 | `button-primary-fill` = `brand-primary` → `neutral-bluish-1000` | `rgb(15,17,21)` `#0F1115`（黑） | `button-primary-fill` = `brand-primary` → `neutral-bluish-50` | `rgb(249,250,251)` `#F9FAFB`（白） |
+| 发送按钮文字 / spinner | `label-primary-foreground` → `neutral-bluish-00` | `#FFFFFF` | `label-primary-foreground` → `neutral-bluish-1000` | `#0F1115` |
+| 发送按钮 hover / pressed | `button-primary-hover` → `neutral-bluish-750` / `neutral-bluish-800` | `rgb(67,69,74)` / `rgb(53,54,56)` | `button-primary-hover` → `neutral-bluish-100` / `neutral-bluish-200` | `rgb(235,238,242)` / `rgb(225,229,238)` |
+| 发送按钮禁用底色/文字 | `button-primary-dimmed` → `neutral-bluish-100` / `label-tertiary` → `neutral-bluish-600` | `rgb(235,238,242)` / `rgb(129,133,140)` | `button-primary-dimmed` → `neutral-bluish-750` / `label-tertiary` → `neutral-bluish-400` | `rgb(67,69,74)` / `rgb(173,178,184)` |
+| 错误文字 | `state-error-primary` → `red-600` | `rgb(236,19,19)` | `state-error-primary` → `red-400` | `rgb(242,90,90)` |
+| 成功态 / 发送中 spinner 底色 | `state-success-primary` → `green-500` | `rgb(34,197,94)`（勾为白） | 同左 | 同左 |
+| 分隔线 / 缩略图描边 | `border-l2` | `rgba(0,0,0,.10)` | `border-l2` | `rgba(255,255,255,.12)` |
+
+- **海拔只声明一次**：AppKit 系统窗口阴影（`hasShadow`）+ 0.5pt `border-l2` 细边；圆角外不得出现直角阴影/底色。
+- **强调色**：DSH 的主按钮是单色（浅色黑底白字 / 深色白底深字），**不是系统蓝**；蓝色在 DSH 里属于
+  `--dsw-alias-brand-primary-new-colorprimary-new-color`（`rgb(65,118,230)`），仅用于品牌强调位，不负责任务主按钮。
+- **动态属性**：标签文字、popup 项 attributedTitle、输入文字/插入点使用 `qb_dsh_dynamic(role)`（`NSColor colorWithName:dynamicProvider:`），
+  自绘视图在 `drawRect:` 中用 `self.effectiveAppearance` 解析，外观切换自动重绘。
+- **缩略图**：72×72、圆角 10、中性底（浅 `rgba(0,0,0,.04)` / 深 `rgba(255,255,255,.06)`）+ `border-l2` 0.5pt 描边；hover 显示移除按钮。
+- **粘图入口**：底栏左侧「⌘V 粘图」是可点击的 borderless 按钮，文字用 `label-secondary`。
 
 ## 4. 排版
 
@@ -76,7 +94,7 @@
 | 打开 | 180ms ease-out：opacity 0→1、上移 6pt、scale 0.98→1 |
 | 关闭 | 120ms ease-in fade |
 | 发送中 | 按钮 spinner；输入禁用；面板不关闭 |
-| 成功 | 150ms `systemGreen` checkmark 后关闭 |
+| 成功 | 150ms `state-success-primary`（green-500）checkmark 后关闭 |
 | 失败 | 输入区下 10pt 处一行 systemRed 文本（18pt 高），保留文字可重试 |
 | 冲突 | 不弹窗，Host/前端提示 |
 
@@ -91,12 +109,12 @@
 
 ## 8. 禁止项
 
-- 不加外边框；不做装饰性玻璃/渐变文字；不用 emoji 当图标；不做无意义动效；
-  不把 `NSVisualEffectView` 直接当 contentView（圆角/阴影直角 bug）。
+- 不用 `NSVisualEffectView`/vibrancy（会透出桌面颜色，无法与 DSH 实色一致）；不加额外粗边框；不做渐变文字；
+  不用 emoji 当图标；不做无意义动效；不用 AppKit 系统强调色代替 DSH token。
 
 ## 9. 验收
 
-- [ ] 浅/深色系统外观均正确；圆角外无直角阴影或方形底色。
+- [ ] 浅/深色系统外观均正确；圆角外无直角阴影或方形底色；卡片/输入/文字/按钮颜色与 DSH token 表一致（`--interaction-test` 校验）。
 - [ ] 多行输入自动增高至 5 行后内部滚动；IME 安全、Shift+Enter、Enter 发送正常。
 - [ ] ⌘V 粘图：缩略图、移除、上限 4；导出 payload 带图片。
 - [ ] 发送中/成功/失败三态；失败保留文字。

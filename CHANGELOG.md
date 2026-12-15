@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.3 — 2026-12-15
+
+Native popup colours now strictly follow the running DSH 0.3.0-rc.2 theme
+(`@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css`).
+
+### Native popup
+- Removed `NSVisualEffectView` vibrancy: the card is flat-painted by
+  `QBCardBackgroundView` with DSH `bg-layer-1` (light `#FFFFFF`, dark
+  `#232324`) plus a 0.5 pt `border-l2` hairline, so the desktop no longer
+  tints it.
+- Replaced every AppKit semantic colour with DSH tokens (light / dark):
+  - surfaces: input well `bluish-60 → bluish-75` / `bluish-900 → bluish-950`;
+    pills `interactive-bg-hover → interactive-bg-active`.
+  - text: `label-primary` `#0F1115` / `#F9FAFB`; `label-secondary`
+    `#61666B` / `#CFD3D6`; `label-tertiary` `#81858C` / `#ADB2B8`.
+  - primary Send button: DSH monochrome `button-primary-fill` (light
+    near-black with white text, dark near-white with `#0F1115` text) instead
+    of system accent blue; hover/pressed `bluish-750/800` / `bluish-100/200`;
+    disabled `button-primary-dimmed` `#EBEEF2` / `#43454A` + tertiary text.
+  - states: error `red-600` / `red-400`; success `green-500`; on-color white.
+- `QUICKBAR_APPEARANCE=light|dark` forces the palette for visual checks.
+- `--interaction-test` now asserts the exact light/dark DSH token values;
+  `native/check.sh` updated (66 checks pass). Rebuilt the universal binary.
+
 ## 0.2.2 — 2026-12-15
 
 Native popup visual refresh ("Airy Composer") and the rounded-corner shadow fix.

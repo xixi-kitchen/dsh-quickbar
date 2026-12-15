@@ -137,6 +137,153 @@ static const NSTimeInterval kQBAckTimeoutDefault = 15.0;
 static NSString *const kQBOriginDefaultsKey = @"quickbar.popup.origin";
 static const char *const kQBAckTimeoutEnv = "QUICKBAR_ACK_TIMEOUT_MS";
 
+/* ------------------------------------------------------------------------- */
+/* DSH design tokens                                                          */
+/* ------------------------------------------------------------------------- */
+/*
+ * Exact values copied from the running DeepSeek Harness theme:
+ *   @deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css
+ *   (DSH 0.3.0-rc.2) — light body { ... } and dark body[data-ds-dark-theme].
+ * The popup is deliberately flat-coloured like DSH instead of using macOS
+ * vibrancy (which tints the card with whatever is behind it).
+ *
+ *   role                     light (DSH token)                         dark (DSH token)
+ *   CardBg                   bluish-00  #FFFFFF (bg-layer-1)           bluish-875 #232324 (bg-layer-1)
+ *   CardBorder               border-l2 rgba(0,0,0,.10)                 border-l2 rgba(255,255,255,.12)
+ *   InputBg                  bluish-60  rgb(245,246,247)               bluish-900 rgb(27,27,28)
+ *   InputBgFocused           bluish-75  rgb(241,243,245)               bluish-950 rgb(21,21,23)
+ *   PillBg                   interactive-bg-hover rgba(38,49,72,.06)   interactive-bg-hover rgba(255,255,255,.08)
+ *   PillBgHover              interactive-bg-active rgba(38,49,72,.10)  interactive-bg-active rgba(255,255,255,.14)
+ *   TextPrimary              bluish-1000 rgb(15,17,21)                 bluish-50  rgb(249,250,251)
+ *   TextSecondary            bluish-700 rgb(97,102,107)                bluish-300 rgb(207,211,214)
+ *   TextTertiary             bluish-600 rgb(129,133,140)               bluish-400 rgb(173,178,184)
+ *   ButtonFill               brand-primary bluish-1000 (15,17,21)      brand-primary bluish-50 (249,250,251)
+ *   ButtonHover              button-primary-hover bluish-750 (67,69,74) button-primary-hover bluish-100 (235,238,242)
+ *   ButtonPressed            bluish-800 (53,54,56)                     bluish-200 (225,229,238)
+ *   ButtonDisabledFill       button-primary-dimmed bluish-100          button-primary-dimmed bluish-750 (67,69,74)
+ *   ButtonDisabledText       label-tertiary bluish-600 (129,133,140)   label-tertiary bluish-400 (173,178,184)
+ *   ButtonForeground         label-primary-foreground bluish-00        label-primary-foreground bluish-1000
+ *   Error                    state-error-primary red-600 (236,19,19)   state-error-primary red-400 (242,90,90)
+ *   Success                  state-success-primary green-500 (34,197,94)
+ *   Separator / ChipBorder   border-l2                                 border-l2
+ */
+typedef NS_ENUM(NSInteger, QBPaletteRole) {
+    QBPaletteCardBg,
+    QBPaletteCardBorder,
+    QBPaletteInputBg,
+    QBPaletteInputBgFocused,
+    QBPalettePillBg,
+    QBPalettePillBgHover,
+    QBPaletteTextPrimary,
+    QBPaletteTextSecondary,
+    QBPaletteTextTertiary,
+    QBPaletteButtonFill,
+    QBPaletteButtonHover,
+    QBPaletteButtonPressed,
+    QBPaletteButtonDisabledFill,
+    QBPaletteButtonDisabledText,
+    QBPaletteButtonForeground,
+    QBPaletteError,
+    QBPaletteSuccess,
+    QBPaletteOnColor,
+    QBPaletteChipBg,
+    QBPaletteChipBorder,
+    QBPaletteSeparator,
+};
+
+static NSColor *qb_rgb(CGFloat red, CGFloat green, CGFloat blue, CGFloat alpha) {
+    return [NSColor colorWithSRGBRed:red / 255.0 green:green / 255.0 blue:blue / 255.0 alpha:alpha];
+}
+
+static BOOL qb_appearance_is_dark(NSAppearance *appearance) {
+    NSAppearance *resolved = appearance != nil ? appearance : [NSApp effectiveAppearance];
+    if (resolved == nil) {
+        return NO;
+    }
+    return [[resolved bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]]
+               isEqualToString:NSAppearanceNameDarkAqua];
+}
+
+static NSColor *qb_dsh_palette(QBPaletteRole role, NSAppearance *appearance) {
+    BOOL dark = qb_appearance_is_dark(appearance);
+    switch (role) {
+        case QBPaletteCardBg:
+            return dark ? qb_rgb(35, 35, 36, 1.0) : qb_rgb(255, 255, 255, 1.0);
+        case QBPaletteCardBorder:
+            return dark ? qb_rgb(255, 255, 255, 0.12) : qb_rgb(0, 0, 0, 0.10);
+        case QBPaletteInputBg:
+            return dark ? qb_rgb(27, 27, 28, 1.0) : qb_rgb(245, 246, 247, 1.0);
+        case QBPaletteInputBgFocused:
+            return dark ? qb_rgb(21, 21, 23, 1.0) : qb_rgb(241, 243, 245, 1.0);
+        case QBPalettePillBg:
+            return dark ? qb_rgb(255, 255, 255, 0.08) : qb_rgb(38, 49, 72, 0.06);
+        case QBPalettePillBgHover:
+            return dark ? qb_rgb(255, 255, 255, 0.14) : qb_rgb(38, 49, 72, 0.10);
+        case QBPaletteTextPrimary:
+            return dark ? qb_rgb(249, 250, 251, 1.0) : qb_rgb(15, 17, 21, 1.0);
+        case QBPaletteTextSecondary:
+            return dark ? qb_rgb(207, 211, 214, 1.0) : qb_rgb(97, 102, 107, 1.0);
+        case QBPaletteTextTertiary:
+            return dark ? qb_rgb(173, 178, 184, 1.0) : qb_rgb(129, 133, 140, 1.0);
+        case QBPaletteButtonFill:
+            return dark ? qb_rgb(249, 250, 251, 1.0) : qb_rgb(15, 17, 21, 1.0);
+        case QBPaletteButtonHover:
+            return dark ? qb_rgb(235, 238, 242, 1.0) : qb_rgb(67, 69, 74, 1.0);
+        case QBPaletteButtonPressed:
+            return dark ? qb_rgb(225, 229, 238, 1.0) : qb_rgb(53, 54, 56, 1.0);
+        case QBPaletteButtonDisabledFill:
+            return dark ? qb_rgb(67, 69, 74, 1.0) : qb_rgb(235, 238, 242, 1.0);
+        case QBPaletteButtonDisabledText:
+            return dark ? qb_rgb(173, 178, 184, 1.0) : qb_rgb(129, 133, 140, 1.0);
+        case QBPaletteButtonForeground:
+            return dark ? qb_rgb(15, 17, 21, 1.0) : qb_rgb(255, 255, 255, 1.0);
+        case QBPaletteError:
+            return dark ? qb_rgb(242, 90, 90, 1.0) : qb_rgb(236, 19, 19, 1.0);
+        case QBPaletteSuccess:
+            return qb_rgb(34, 197, 94, 1.0);
+        case QBPaletteOnColor:
+            return qb_rgb(255, 255, 255, 1.0);
+        case QBPaletteChipBg:
+            return dark ? qb_rgb(255, 255, 255, 0.06) : qb_rgb(0, 0, 0, 0.04);
+        case QBPaletteChipBorder:
+        case QBPaletteSeparator:
+        default:
+            return dark ? qb_rgb(255, 255, 255, 0.12) : qb_rgb(0, 0, 0, 0.10);
+    }
+}
+
+/* Dynamic NSColor for AppKit properties (label text, attributed titles, tint). */
+static NSColor *qb_dsh_dynamic(QBPaletteRole role) {
+    return [NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *appearance) {
+        return qb_dsh_palette(role, appearance);
+    }];
+}
+
+/* sRGB RGBA components of a colour in a given appearance, for self-tests.
+   Dynamic colours resolve their provider against NSAppearance.currentAppearance. */
+static BOOL qb_color_matches(NSColor *color, NSAppearance *appearance,
+                             CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
+    __block NSColor *srgb = nil;
+    NSAppearance *use = appearance != nil ? appearance : [NSApp effectiveAppearance];
+    if (color == nil || use == nil) {
+        return NO;
+    }
+    [use performAsCurrentDrawingAppearance:^{
+        srgb = [[color colorUsingColorSpace:[NSColorSpace sRGBColorSpace]] retain];
+    }];
+    if (srgb == nil) {
+        return NO;
+    }
+    {
+        BOOL ok = fabs([srgb redComponent] * 255.0 - r) < 0.6 &&
+                  fabs([srgb greenComponent] * 255.0 - g) < 0.6 &&
+                  fabs([srgb blueComponent] * 255.0 - b) < 0.6 &&
+                  fabs([srgb alphaComponent] - a) < 0.02;
+        [srgb release];
+        return ok;
+    }
+}
+
 /* Runtime state (all Carbon/Foundation calls happen on the main thread). */
 static EventHotKeyRef gHotKeyRef = NULL;
 static EventHandlerRef gHandlerRef = NULL;
@@ -571,6 +718,34 @@ typedef NS_ENUM(NSInteger, QBSendState) {
 /* Controller                                                                 */
 /* ------------------------------------------------------------------------- */
 
+/* Plain flat card: DSH bg-layer-1 + hairline border-l2 (no NSVisualEffectView,
+   whose vibrancy tints the card with the desktop behind it). */
+@interface QBCardBackgroundView : NSView
+@end
+
+@implementation QBCardBackgroundView
+- (BOOL)isOpaque {
+    return NO;
+}
+- (void)viewDidChangeEffectiveAppearance {
+    [super viewDidChangeEffectiveAppearance];
+    [self setNeedsDisplay:YES];
+}
+- (void)drawRect:(NSRect)dirtyRect {
+    NSRect bounds = NSInsetRect(self.bounds, 0.25, 0.25);
+    NSBezierPath *path;
+    (void)dirtyRect;
+    path = [NSBezierPath bezierPathWithRoundedRect:bounds
+                                           xRadius:kQBCardCornerRadius - 0.25
+                                           yRadius:kQBCardCornerRadius - 0.25];
+    [qb_dsh_palette(QBPaletteCardBg, self.effectiveAppearance) setFill];
+    [path fill];
+    [qb_dsh_palette(QBPaletteCardBorder, self.effectiveAppearance) setStroke];
+    [path setLineWidth:0.5];
+    [path stroke];
+}
+@end
+
 @interface QBController : NSObject <NSTextViewDelegate, NSMenuDelegate, NSWindowDelegate> {
     QBPanel *_panel;
     /* Layer-backed clipping wrapper. NSVisualEffectView as the window's content
@@ -578,7 +753,7 @@ typedef NS_ENUM(NSInteger, QBSendState) {
        which left square corners behind the rounded card; the visual effect view
        lives inside this rounded, clipping container instead. */
     NSView *_cardContainer;
-    NSVisualEffectView *_cardView;
+    NSView *_cardView;
     QBInputContainer *_inputContainer;
     NSScrollView *_inputScroll;
     QBPasteTextView *_textView;
@@ -760,8 +935,8 @@ typedef NS_ENUM(NSInteger, QBSendState) {
     path = [NSBezierPath bezierPathWithRoundedRect:self.bounds
                                             xRadius:NSHeight(self.bounds) / 2.0
                                             yRadius:NSHeight(self.bounds) / 2.0];
-    /* Subtle neutral pill fill: 8% at rest, 12% on hover (DESIGN §5.1). */
-    fill = [[NSColor labelColor] colorWithAlphaComponent:_hovered ? 0.12 : 0.08];
+    /* DSH interactive tokens: interactive-bg-hover at rest, interactive-bg-active on hover. */
+    fill = qb_dsh_palette(_hovered ? QBPalettePillBgHover : QBPalettePillBg, self.effectiveAppearance);
     [fill setFill];
     [path fill];
 }
@@ -788,7 +963,7 @@ typedef NS_ENUM(NSInteger, QBSendState) {
                                         accessibilityDescription:@"移除图片"];
             if (symbol != nil) {
                 [_removeButton setImage:symbol];
-                [_removeButton setContentTintColor:[NSColor labelColor]];
+                [_removeButton setContentTintColor:qb_dsh_dynamic(QBPaletteTextPrimary)];
             } else {
                 [_removeButton setTitle:@"×"];
                 [_removeButton setFont:[NSFont systemFontOfSize:12.0]];
@@ -858,7 +1033,7 @@ typedef NS_ENUM(NSInteger, QBSendState) {
                                            yRadius:kQBImageChipCornerRadius];
     [NSGraphicsContext saveGraphicsState];
     [clip addClip];
-    [[[NSColor blackColor] colorWithAlphaComponent:0.18] setFill];
+    [qb_dsh_palette(QBPaletteChipBg, self.effectiveAppearance) setFill];
     NSRectFill(bounds);
     if (_image != nil) {
         NSSize imageSize = [_image size];
@@ -880,11 +1055,11 @@ typedef NS_ENUM(NSInteger, QBSendState) {
     }
     [NSGraphicsContext restoreGraphicsState];
     {
-        NSBezierPath *border = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(bounds, 0.5, 0.5)
+        NSBezierPath *border = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(bounds, 0.25, 0.25)
                                                                xRadius:kQBImageChipCornerRadius
                                                                yRadius:kQBImageChipCornerRadius];
-        [border setLineWidth:1.0];
-        [[[NSColor separatorColor] colorWithAlphaComponent:0.45] setStroke];
+        [border setLineWidth:0.5];
+        [qb_dsh_palette(QBPaletteChipBorder, self.effectiveAppearance) setStroke];
         [border stroke];
     }
 }
@@ -954,7 +1129,7 @@ typedef NS_ENUM(NSInteger, QBSendState) {
 }
 
 - (void)drawSpinnerInRect:(NSRect)rect {
-    NSColor *tint = [NSColor alternateSelectedControlTextColor];
+    NSColor *tint = qb_dsh_palette(QBPaletteButtonForeground, self.effectiveAppearance);
     CGFloat centerX = NSMidX(rect);
     CGFloat centerY = NSMidY(rect);
     CGFloat radius = MIN(NSWidth(rect), NSHeight(rect)) / 2.0;
@@ -1040,30 +1215,30 @@ typedef NS_ENUM(NSInteger, QBSendState) {
                                            xRadius:NSHeight(bounds) / 2.0
                                            yRadius:NSHeight(bounds) / 2.0];
 
+    /* DSH button-primary tokens: monochrome primary in light/dark (not system accent blue). */
     switch (_sendState) {
         case QBSendStateDisabled:
-            fill = [[NSColor labelColor] colorWithAlphaComponent:0.08];
+            fill = qb_dsh_palette(QBPaletteButtonDisabledFill, self.effectiveAppearance);
             break;
         case QBSendStateSent:
-            fill = [NSColor systemGreenColor];
+            fill = qb_dsh_palette(QBPaletteSuccess, self.effectiveAppearance);
             break;
         case QBSendStateNormal:
+            if ([self isHighlighted]) {
+                fill = qb_dsh_palette(QBPaletteButtonPressed, self.effectiveAppearance);
+            } else if (_hovered) {
+                fill = qb_dsh_palette(QBPaletteButtonHover, self.effectiveAppearance);
+            } else {
+                fill = qb_dsh_palette(QBPaletteButtonFill, self.effectiveAppearance);
+            }
+            break;
         case QBSendStateSending:
         default:
-            fill = [NSColor controlAccentColor];
+            fill = qb_dsh_palette(QBPaletteButtonFill, self.effectiveAppearance);
             break;
     }
     [fill setFill];
     [pill fill];
-
-    if (_hovered && _sendState == QBSendStateNormal) {
-        [[[NSColor whiteColor] colorWithAlphaComponent:0.08] setFill];
-        [pill fill];
-    }
-    if ([self isHighlighted] && _sendState != QBSendStateDisabled) {
-        [[[NSColor blackColor] colorWithAlphaComponent:0.08] setFill];
-        [pill fill];
-    }
 
     if (_sendState == QBSendStateSent) {
         CGFloat centerX = NSMidX(bounds);
@@ -1075,7 +1250,7 @@ typedef NS_ENUM(NSInteger, QBSendState) {
         [check moveToPoint:NSMakePoint(centerX - 5.0, centerY + 0.0)];
         [check lineToPoint:NSMakePoint(centerX - 1.5, centerY - 3.5)];
         [check lineToPoint:NSMakePoint(centerX + 5.0, centerY + 3.5)];
-        [[NSColor alternateSelectedControlTextColor] setStroke];
+        [qb_dsh_palette(QBPaletteOnColor, self.effectiveAppearance) setStroke];
         [check stroke];
         return;
     }
@@ -1088,8 +1263,8 @@ typedef NS_ENUM(NSInteger, QBSendState) {
     {
         NSString *title = @"发送";
         NSColor *textColor = (_sendState == QBSendStateDisabled)
-                                 ? [NSColor tertiaryLabelColor]
-                                 : [NSColor alternateSelectedControlTextColor];
+                                 ? qb_dsh_palette(QBPaletteButtonDisabledText, self.effectiveAppearance)
+                                 : qb_dsh_palette(QBPaletteButtonForeground, self.effectiveAppearance);
         NSMutableParagraphStyle *paragraph = [[NSMutableParagraphStyle alloc] init];
         NSDictionary *attributes;
         NSSize textSize;
@@ -1146,31 +1321,22 @@ typedef NS_ENUM(NSInteger, QBSendState) {
     (void)dirtyRect;
 
     /*
-     * No stroke: the field is identified by a fill slightly darker than the
-     * card; focus deepens it instead of adding a ring (DESIGN.md: one
-     * elevation, no decorative borders).
+     * DSH surface well: bluish-60 at rest / bluish-75 focused in light,
+     * bluish-900 at rest / bluish-950 focused in dark. No stroke or focus ring.
      */
     {
-        BOOL dark = [[self.effectiveAppearance
-            bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]]
-            isEqualToString:NSAppearanceNameDarkAqua];
-        CGFloat alpha = dark ? 0.20 : 0.05;
-        if (_focused) {
-            alpha += dark ? 0.06 : 0.035;
-        }
-        {
-            NSBezierPath *fill = [NSBezierPath bezierPathWithRoundedRect:bounds
-                                                                 xRadius:kQBInputCornerRadius
-                                                                 yRadius:kQBInputCornerRadius];
-            [[[NSColor blackColor] colorWithAlphaComponent:alpha] setFill];
-            [fill fill];
-        }
+        NSBezierPath *fill = [NSBezierPath bezierPathWithRoundedRect:bounds
+                                                             xRadius:kQBInputCornerRadius
+                                                             yRadius:kQBInputCornerRadius];
+        [qb_dsh_palette(_focused ? QBPaletteInputBgFocused : QBPaletteInputBg,
+                        self.effectiveAppearance) setFill];
+        [fill fill];
     }
     if (_showsPlaceholder) {
         NSFont *font = [NSFont systemFontOfSize:kQBInputFontSize];
         NSDictionary *attributes = [NSDictionary dictionaryWithObjectsAndKeys:
                                         font, NSFontAttributeName,
-                                        [NSColor placeholderTextColor],
+                                        qb_dsh_palette(QBPaletteTextTertiary, self.effectiveAppearance),
                                         NSForegroundColorAttributeName,
                                         nil];
         CGFloat lineHeight = ceil([font ascender] - [font descender] + [font leading]);
@@ -1316,6 +1482,14 @@ static void qb_popup_add_item(NSPopUpButton *popup, NSString *title, id represen
     }
     qb_popup_menu(popup);
     item = [[NSMenuItem alloc] initWithTitle:title action:NULL keyEquivalent:@""];
+    {
+        NSDictionary *attributes = [NSDictionary dictionaryWithObjectsAndKeys:
+            [NSFont systemFontOfSize:kQBControlFontSize weight:NSFontWeightMedium], NSFontAttributeName,
+            qb_dsh_dynamic(QBPaletteTextPrimary), NSForegroundColorAttributeName,
+            nil];
+        [item setAttributedTitle:[[[NSAttributedString alloc] initWithString:title
+                                                                   attributes:attributes] autorelease]];
+    }
     [item setRepresentedObject:represented];
     [[popup menu] addItem:item];
     [item release];
@@ -1325,6 +1499,15 @@ static void qb_popup_show_placeholder(NSPopUpButton *popup, NSString *title) {
     qb_popup_menu(popup);
     [popup removeAllItems];
     [popup addItemWithTitle:title];
+    {
+        NSMenuItem *item = [popup lastItem];
+        NSDictionary *attributes = [NSDictionary dictionaryWithObjectsAndKeys:
+            [NSFont systemFontOfSize:kQBControlFontSize weight:NSFontWeightMedium], NSFontAttributeName,
+            qb_dsh_dynamic(QBPaletteTextTertiary), NSForegroundColorAttributeName,
+            nil];
+        [item setAttributedTitle:[[[NSAttributedString alloc] initWithString:(title != nil ? title : @"")
+                                                                   attributes:attributes] autorelease]];
+    }
     [popup selectItemAtIndex:0];
 }
 
@@ -1360,7 +1543,7 @@ static NSTextField *qb_make_label(NSString *text, CGFloat fontSize, NSColor *col
 }
 - (void)drawRect:(NSRect)dirtyRect {
     (void)dirtyRect;
-    [[[NSColor separatorColor] colorWithAlphaComponent:0.12] setFill];
+    [qb_dsh_palette(QBPaletteSeparator, self.effectiveAppearance) setFill];
     NSRectFill(self.bounds);
 }
 @end
@@ -1562,8 +1745,8 @@ static NSImage *qb_make_test_image(void) {
              tagTitle:(NSString *)tagTitle
           placeholder:(NSString *)placeholder {
     QBPillView *pill = [[QBPillView alloc] initWithFrame:NSZeroRect];
-    NSTextField *tag = qb_make_label(tagTitle, kQBSmallLabelFontSize, [NSColor secondaryLabelColor],
-                                     NSTextAlignmentLeft);
+    NSTextField *tag = qb_make_label(tagTitle, kQBSmallLabelFontSize,
+                                     qb_dsh_dynamic(QBPaletteTextTertiary), NSTextAlignmentLeft);
     NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     NSImageView *chevron = [[NSImageView alloc] initWithFrame:NSZeroRect];
     NSImage *symbol = [NSImage imageWithSystemSymbolName:@"chevron.down"
@@ -1576,7 +1759,7 @@ static NSImage *qb_make_test_image(void) {
         NSImage *sized = [symbol imageWithSymbolConfiguration:configuration];
         [chevron setImage:(sized != nil ? sized : symbol)];
     }
-    [chevron setContentTintColor:[NSColor secondaryLabelColor]];
+    [chevron setContentTintColor:qb_dsh_dynamic(QBPaletteTextTertiary)];
     [chevron setImageScaling:NSImageScaleProportionallyDown];
     [pill addSubview:tag];
     [pill addSubview:popup];
@@ -1608,10 +1791,7 @@ static NSImage *qb_make_test_image(void) {
     [[_cardContainer layer] setBackgroundColor:[[NSColor clearColor] CGColor]];
     [_cardContainer setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
 
-    _cardView = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(0, 0, _cardWidth, 160.0)];
-    [_cardView setMaterial:NSVisualEffectMaterialPopover];
-    [_cardView setBlendingMode:NSVisualEffectBlendingModeBehindWindow];
-    [_cardView setState:NSVisualEffectStateActive];
+    _cardView = [[QBCardBackgroundView alloc] initWithFrame:NSMakeRect(0, 0, _cardWidth, 160.0)];
     [_cardView setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
     [_cardContainer addSubview:_cardView];
     [_panel setContentView:_cardContainer];
@@ -1687,14 +1867,15 @@ static NSImage *qb_make_test_image(void) {
     [textView setSmartInsertDeleteEnabled:NO];
     inputFont = [NSFont systemFontOfSize:kQBInputFontSize];
     [textView setFont:inputFont];
-    [textView setTextColor:[NSColor labelColor]];
+    [textView setTextColor:qb_dsh_dynamic(QBPaletteTextPrimary)];
+    [textView setInsertionPointColor:qb_dsh_dynamic(QBPaletteTextPrimary)];
     paragraph = [[NSMutableParagraphStyle alloc] init];
     [paragraph setLineSpacing:kQBInputLineSpacing];
     [textView setDefaultParagraphStyle:paragraph];
     {
         NSDictionary *typingAttributes = [NSDictionary dictionaryWithObjectsAndKeys:
                                               inputFont, NSFontAttributeName,
-                                              [NSColor labelColor], NSForegroundColorAttributeName,
+                                              qb_dsh_dynamic(QBPaletteTextPrimary), NSForegroundColorAttributeName,
                                               paragraph, NSParagraphStyleAttributeName,
                                               nil];
         [textView setTypingAttributes:typingAttributes];
@@ -1706,7 +1887,7 @@ static NSImage *qb_make_test_image(void) {
        window cannot become first responder, which made the palette untypable. */
     [container addSubview:scroll];
 
-    errorLabel = qb_make_label(@"", kQBErrorFontSize, [NSColor systemRedColor], NSTextAlignmentLeft);
+    errorLabel = qb_make_label(@"", kQBErrorFontSize, qb_dsh_dynamic(QBPaletteError), NSTextAlignmentLeft);
     [errorLabel setHidden:YES];
     _errorLabel = errorLabel;
     [_cardView addSubview:errorLabel];
@@ -1720,9 +1901,19 @@ static NSImage *qb_make_test_image(void) {
         [paste setBordered:NO];
         [paste setButtonType:NSButtonTypeMomentaryChange];
         [paste setFocusRingType:NSFocusRingTypeNone];
-        [paste setTitle:@"⌘V 粘图"];
-        [paste setFont:[NSFont systemFontOfSize:kQBHintFontSize]];
-        [paste setContentTintColor:[NSColor secondaryLabelColor]];
+        {
+            NSFont *pasteFont = [NSFont systemFontOfSize:kQBHintFontSize];
+            NSColor *pasteColor = qb_dsh_dynamic(QBPaletteTextSecondary);
+            NSDictionary *pasteAttributes = [NSDictionary dictionaryWithObjectsAndKeys:
+                pasteFont, NSFontAttributeName,
+                pasteColor, NSForegroundColorAttributeName,
+                nil];
+            [paste setTitle:@"⌘V 粘图"];
+            [paste setFont:pasteFont];
+            [paste setContentTintColor:pasteColor];
+            [paste setAttributedTitle:[[[NSAttributedString alloc] initWithString:@"⌘V 粘图"
+                                                                        attributes:pasteAttributes] autorelease]];
+        }
         [paste setTarget:self];
         [paste setAction:@selector(pasteButtonClicked:)];
         _footerLeft = paste;
@@ -1730,7 +1921,7 @@ static NSImage *qb_make_test_image(void) {
     [_cardView addSubview:_footerLeft];
 
     footerRight = qb_make_label(@"Enter 发送 · Shift+Enter 换行 · Esc 关闭", kQBHintFontSize,
-                                [NSColor secondaryLabelColor], NSTextAlignmentRight);
+                                qb_dsh_dynamic(QBPaletteTextTertiary), NSTextAlignmentRight);
     _footerRight = footerRight;
     [_cardView addSubview:footerRight];
 
@@ -1780,6 +1971,17 @@ static NSImage *qb_make_test_image(void) {
     [panel setDelegate:self];
     _panel = panel;
     _panelTop = NSMaxY(frame);
+
+    /* Developer/visual-check override: QUICKBAR_APPEARANCE=light|dark forces
+       the DSH palette for this panel without changing the system appearance. */
+    {
+        const char *forcedAppearance = getenv("QUICKBAR_APPEARANCE");
+        if (forcedAppearance != NULL && strcmp(forcedAppearance, "dark") == 0) {
+            [panel setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]];
+        } else if (forcedAppearance != NULL && strcmp(forcedAppearance, "light") == 0) {
+            [panel setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameAqua]];
+        }
+    }
 
     [self buildCardContent];
     [self layoutContent];
@@ -2404,12 +2606,12 @@ static NSImage *qb_make_test_image(void) {
 
 - (void)showHint:(NSString *)message {
     [self showError:message persistent:NO];
-    [_errorLabel setTextColor:[NSColor secondaryLabelColor]];
+    [_errorLabel setTextColor:qb_dsh_dynamic(QBPaletteTextSecondary)];
 }
 
 - (void)showError:(NSString *)message persistent:(BOOL)persistent {
     NSString *line = qb_single_line(message, 200);
-    [_errorLabel setTextColor:[NSColor systemRedColor]];
+    [_errorLabel setTextColor:qb_dsh_dynamic(QBPaletteError)];
 
     [self invalidateTransientErrorTimer];
     [_errorText release];
@@ -2970,7 +3172,7 @@ static NSImage *qb_make_test_image(void) {
                              kQBHintFontSize == 11.5 && kQBSmallLabelFontSize == 11.0)
                   format:@"type-scale input=15 controls=13 hints=11.5 pills=11"];
     {
-        BOOL cardOk = _cardContainer != nil && [_cardView isKindOfClass:[NSVisualEffectView class]] &&
+        BOOL cardOk = _cardContainer != nil && [_cardView isKindOfClass:[QBCardBackgroundView class]] &&
                       [_panel contentView] == _cardContainer &&
                       [_cardView superview] == _cardContainer &&
                       [[_cardContainer layer] cornerRadius] == kQBCardCornerRadius &&
@@ -2982,8 +3184,44 @@ static NSImage *qb_make_test_image(void) {
                       ([_panel collectionBehavior] &
                        NSWindowCollectionBehaviorFullScreenAuxiliary) != 0;
         [self logInteraction:cardOk
-                      format:@"card material=popover radius=20 masks=YES outer-border=none "
+                      format:@"card flat=dsh radius=20 masks=YES border=l2 "
                              @"single-system-shadow floating/all-spaces/fullscreen-aux"];
+    }
+    {
+        /* Exact DSH 0.3.0-rc.2 tokens (design-platform.css). */
+        NSAppearance *light = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+        NSAppearance *dark = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+        BOOL paletteOk =
+            qb_color_matches(qb_dsh_palette(QBPaletteCardBg, light), light, 255, 255, 255, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteCardBg, dark), dark, 35, 35, 36, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteCardBorder, light), light, 0, 0, 0, 0.10) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteCardBorder, dark), dark, 255, 255, 255, 0.12) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteInputBg, light), light, 245, 246, 247, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteInputBg, dark), dark, 27, 27, 28, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteInputBgFocused, light), light, 241, 243, 245, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteInputBgFocused, dark), dark, 21, 21, 23, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPalettePillBg, light), light, 38, 49, 72, 0.06) &&
+            qb_color_matches(qb_dsh_palette(QBPalettePillBg, dark), dark, 255, 255, 255, 0.08) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteTextPrimary, light), light, 15, 17, 21, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteTextPrimary, dark), dark, 249, 250, 251, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteTextSecondary, light), light, 97, 102, 107, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteTextSecondary, dark), dark, 207, 211, 214, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteTextTertiary, light), light, 129, 133, 140, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteTextTertiary, dark), dark, 173, 178, 184, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteButtonFill, light), light, 15, 17, 21, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteButtonFill, dark), dark, 249, 250, 251, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteButtonForeground, light), light, 255, 255, 255, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteButtonForeground, dark), dark, 15, 17, 21, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteButtonHover, light), light, 67, 69, 74, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteButtonHover, dark), dark, 235, 238, 242, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteButtonDisabledFill, light), light, 235, 238, 242, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteButtonDisabledFill, dark), dark, 67, 69, 74, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteError, light), light, 236, 19, 19, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteError, dark), dark, 242, 90, 90, 1.0) &&
+            qb_color_matches(qb_dsh_palette(QBPaletteSuccess, light), light, 34, 197, 94, 1.0);
+        [self logInteraction:paletteOk
+                      format:@"dsh palette light card=#FFFFFF input=#F5F6F7 text=#0F1115 button=#0F1115; "
+                             @"dark card=#232324 input=#1B1B1C text=#F9FAFB button=#F9FAFB"];
     }
     {
         BOOL toolbarOk = _workspacePopup != nil && _modelPopup != nil && _effortPopup != nil &&

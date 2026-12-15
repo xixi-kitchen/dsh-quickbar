@@ -345,7 +345,8 @@ interaction_assert "multi-line auto-grow to 5 lines + scroll" 'auto-grows to 5 l
 interaction_assert "Shift+Enter newline without SUBMIT" 'Shift\+Enter inserts a newline, no SUBMIT'
 interaction_assert "Enter -> sending state" 'Enter -> one SUBMIT \+ sending: input disabled, spinner, panel open'
 interaction_assert "motion budget <= 250ms" 'motion open=180ms close=120ms sent=150ms \(all <= 250ms\)'
-interaction_assert "material card radius 20, single shadow, no border" 'card material=popover radius=20 masks=YES outer-border=none'
+interaction_assert "flat DSH card radius 20, clipped wrapper, single shadow, l2 border" 'card flat=dsh radius=20 masks=YES border=l2 single-system-shadow floating/all-spaces/fullscreen-aux'
+interaction_assert "DSH palette light/dark exact tokens" 'dsh palette light card=#FFFFFF input=#F5F6F7 text=#0F1115 button=#0F1115; dark card=#232324 input=#1B1B1C text=#F9FAFB button=#F9FAFB'
 interaction_assert "position remembered via NSUserDefaults" 'origin remembered in NSUserDefaults key quickbar.popup.origin'
 
 # ---------------------------------------------------------------------------
@@ -588,8 +589,13 @@ else
 fi
 
 design_fail=""
-grep -q 'NSVisualEffectView' "$SRC" || design_fail="$design_fail material"
-grep -q 'NSVisualEffectMaterialPopover' "$SRC" || design_fail="$design_fail popover"
+grep -q 'QBCardBackgroundView' "$SRC" || design_fail="$design_fail flat-card-class"
+grep -q 'qb_dsh_palette' "$SRC" || design_fail="$design_fail dsh-palette"
+grep -q 'qb_rgb(15, 17, 21, 1.0)' "$SRC" || design_fail="$design_fail dsh-label-primary"
+grep -q 'qb_rgb(245, 246, 247, 1.0)' "$SRC" || design_fail="$design_fail dsh-input-bg"
+grep -q 'qb_rgb(35, 35, 36, 1.0)' "$SRC" || design_fail="$design_fail dsh-dark-card"
+grep -q 'QBPaletteButtonFill' "$SRC" || design_fail="$design_fail dsh-primary-button"
+grep -q 'NSVisualEffectMaterialPopover' "$SRC" && design_fail="$design_fail old-vibrancy"
 grep -q 'kQBCardCornerRadius = 20.0' "$SRC" || design_fail="$design_fail radius20"
 grep -q 'setMasksToBounds:YES' "$SRC" || design_fail="$design_fail rounded-mask"
 grep -q 'setContentView:_cardContainer' "$SRC" || design_fail="$design_fail rounded-shadow-wrapper"
@@ -608,18 +614,21 @@ grep -q 'NSScrollView' "$SRC" || design_fail="$design_fail scrollview"
 grep -q 'QBPasteTextView' "$SRC" || design_fail="$design_fail textview"
 grep -q 'setAutomaticQuoteSubstitutionEnabled:NO' "$SRC" || design_fail="$design_fail no-smart-quotes"
 grep -q 'setDrawsBackground:NO' "$SRC" || design_fail="$design_fail transparent-input"
-grep -q 'controlAccentColor' "$SRC" || design_fail="$design_fail accent"
-grep -q 'systemGreenColor' "$SRC" || design_fail="$design_fail sent-green"
-grep -q 'systemRedColor' "$SRC" || design_fail="$design_fail error-red"
-grep -q 'placeholderTextColor' "$SRC" || design_fail="$design_fail placeholder"
-grep -q 'secondaryLabelColor' "$SRC" || design_fail="$design_fail secondary"
+grep -q 'QBPaletteSuccess' "$SRC" || design_fail="$design_fail sent-green"
+grep -q 'QBPaletteError' "$SRC" || design_fail="$design_fail error-red"
+grep -q 'QBPaletteTextTertiary' "$SRC" || design_fail="$design_fail placeholder-tertiary"
+grep -q 'QBPaletteTextSecondary' "$SRC" || design_fail="$design_fail secondary"
+grep -q 'controlAccentColor' "$SRC" && design_fail="$design_fail old-accent"
+grep -q 'systemGreenColor' "$SRC" && design_fail="$design_fail old-sent-green"
+grep -q 'systemRedColor' "$SRC" && design_fail="$design_fail old-error-red"
+grep -q 'placeholderTextColor' "$SRC" && design_fail="$design_fail old-placeholder"
 grep -q 'kQBOriginDefaultsKey = @"quickbar.popup.origin"' "$SRC" || design_fail="$design_fail origin-key"
 grep -q 'windowDidResignKey' "$SRC" || design_fail="$design_fail click-outside"
 grep -q 'togglePanel' "$SRC" || design_fail="$design_fail toggle"
 grep -q 'kQBMaxImages = 4' "$SRC" || design_fail="$design_fail max4-images"
 grep -q 'pasteFromPasteboard' "$SRC" || design_fail="$design_fail paste-image"
 if [ -z "$design_fail" ]; then
-    pass "design: material card, 20pt radius, clipped shadow wrapper, single shadow, no outer border, motion, type scale, pill chevrons, multi-line input, semantic colors, position key, toggle/outside-click, 4-image paste"
+    pass "design: flat DSH-token card (no vibrancy), 20pt radius, clipped shadow wrapper, single shadow, l2 hairline, motion, type scale, pill chevrons, multi-line input, DSH palette (label/button/surface/state), position key, toggle/outside-click, 4-image paste"
 else
     fail "design constants/implementation" "missing:$design_fail"
 fi

@@ -47,11 +47,11 @@
 
 唯一权威是 [`native/DESIGN.md`](../../native/DESIGN.md)。要点：
 
-- 材质卡片（popover）、圆角 20（720pt 宽）、单层系统阴影、无外描边；
+- 颜色与 DSH 设计 token 死对齐：不用 `NSVisualEffectView`/vibrancy（会透出桌面颜色），改用自绘 `QBCardBackgroundView` 平涂 DSH `bg-layer-1`（浅 `#FFFFFF` / 深 `#232324`）+ `border-l2` 0.5pt 细边；输入井、文字、Pill、主按钮、错误/成功色均取 `design-platform.css` 的 DSH token，完整映射见 `native/DESIGN.md` §3；`QUICKBAR_APPEARANCE=light|dark` 可强制预览深/浅色；
+- 圆角 20（720pt 宽）、圆角裁剪容器 + 系统窗口阴影；
 - 三个 pill 下拉（工作区 / 模型 / 思考），32pt 高、11pt 说明 + 10pt chevron；模型 pill 只显示模型名，provider 作为菜单副标题/tooltip；
-- 输入 15pt（v2 Airy Composer，控件仍 13pt），最小高 88pt，用**比卡片更深的一层填充**表示输入区，不用描边/聚焦环；
-- 圆角 20pt 的裁剪容器（普通 layer-backed NSView）包住 NSVisualEffectView 并作为 contentView；直接把 effect view 设成 contentView 会在圆角外留下直角阴影；
-- 发送按钮 78×32pt，底栏 32pt；
+- 输入 15pt（v2 Airy Composer，控件仍 13pt），最小高 88pt，用 DSH `neutral-bluish-60`/`900` 填充表示输入区，不用描边/聚焦环；
+- 发送按钮 78×32pt、底栏 32pt；主按钮是 DSH 单色主按钮（浅色黑底白字 / 深色白底深字），不是系统蓝强调色；
 - 底栏 11.5pt 提示 + 强调色「发送」按钮（禁用/发送中/成功三态）；
 - 动效 180ms 打开 / 120ms 关闭 / 150ms 成功停留；全部语义色，深浅色自适应；
 - 拖动位置按显示器记到 `NSUserDefaults`（`quickbar.popup.origin`）。

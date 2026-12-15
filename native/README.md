@@ -79,50 +79,69 @@ quickbar-hotkey <hotkey-spec> --interaction-test
 The modes are mutually exclusive (exit 2 if combined). Without any flag the
 helper stays alive until `SIGTERM`/`SIGINT`.
 
+For visual checks, `QUICKBAR_APPEARANCE=light|dark` forces the popup's DSH
+palette for that process without changing the system appearance; without it the
+popup follows the effective system light/dark appearance.
+
 ## Popup behaviour (DESIGN.md)
 
 - Borderless / frameless `NSPanel` subclass that can become key (`QBPanel`),
   `NSFloatingWindowLevel`, `CanJoinAllSpaces | FullScreenAuxiliary`,
   `movableByWindowBackground`, no window animation.
-- **Material card**: a layer-backed clipping container (20 pt corner radius,
-  `masksToBounds`) holds the `NSVisualEffectView` (`material = .popover`,
-  `blendingMode = .behindWindow`). The wrapper is the window's content view so
-  the backdrop and AppKit's window shadow both follow the rounded shape — an
-  effect view used directly as `contentView` leaves square corners behind the
-  rounded card. Single elevation from AppKit's window shadow (`hasShadow`),
-  no outer border. The card is **720 pt** wide (`min(720, screenWidth - 96)`)
+- **DSH-token flat card**: a layer-backed clipping container (20 pt corner
+  radius, `masksToBounds`) holds a `QBCardBackgroundView` that paints DSH's
+  `bg-layer-1` surface plus a 0.5 pt `border-l2` hairline; the wrapper is the
+  window's content view so AppKit's window shadow follows the rounded shape.
+  There is **no `NSVisualEffectView`/vibrancy** — the colours are copied from
+  `@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css`
+  (light `body` / dark `body[data-ds-dark-theme]`) and selected from the
+  panel's effective appearance (`QUICKBAR_APPEARANCE=light|dark` forces a
+  preview). Card: light `#FFFFFF`, dark `#232324` (bluish-875); input well:
+  light `rgb(245,246,247)` (bluish-60) → focused bluish-75; dark
+  `rgb(27,27,28)` (bluish-900) → focused bluish-950; text: label-primary
+  `#0F1115` / `rgb(249,250,251)`; secondary `#61666B` / `#CFD3D6`;
+  tertiary `#81858C` / `#ADB2B8`; pills: interactive-bg-hover / -active;
+  Send: `button-primary-fill` = brand-primary (light near-black
+  `#0F1115` with white text, dark `#F9FAFB` with `#0F1115` text),
+  hover `bluish-750`/`bluish-100`, pressed `bluish-800`/`bluish-200`,
+  disabled `button-primary-dimmed` (`#EBEEF2` / `#43454A`) + label-tertiary;
+  error red-600/red-400; success green-500. The palette is asserted by
+  `--interaction-test`. The card is **720 pt** wide (`min(720, screenWidth - 96)`)
   and its height follows the content: vertical inset 24 + toolbar 32 + gap 16
   + input (88 min, auto-grow to 5 lines) + optional image strip + optional
   error row + gap 16 + footer 32 + vertical inset 24 → the empty single-line
   card is **232 pt** tall (asserted by `--interaction-test`).
 - **Pill selector row** (32 pt tall, radius 16): three borderless
   `NSPopUpButton`s (workspace / model / reasoning effort), each inside a pill
-  with an 11 pt secondary caption (`工作区` / `模型` / `思考`), 13 pt medium
-  button text, a 10 pt `chevron.down` SF Symbol on the right, generous pill
-  inset (14 pt), and a subtle hover fill (8 % → 12 %). The selected model title
-  is the model name alone; the menu item's subtitle (macOS 14.4+) and tooltip
-  carry the provider (`DeepSeek Account`). When the model changes, the effort
-  menu is rebuilt from that model's `efforts` and defaults to its `defaultEffort`.
+  with an 11 pt tertiary caption (`工作区` / `模型` / `思考`), 13 pt medium
+  button text in DSH label-primary, a 10 pt `chevron.down` SF Symbol on the
+  right, generous pill inset (14 pt), and the DSH interactive fill
+  (`interactive-bg-hover` at rest, `interactive-bg-active` on hover). The
+  selected model title is the model name alone; the menu item's subtitle
+  (macOS 14.4+) and tooltip carry the provider (`DeepSeek Account`). When the
+  model changes, the effort menu is rebuilt from that model's `efforts` and
+  defaults to its `defaultEffort`.
 - **Multi-line input**: `NSScrollView` + transparent plain-text `NSTextView`
   (`drawsBackground = NO`, `isRichText = NO`, smart quotes/dashes/text
   replacement/spelling off), **15 pt** with 3 pt line spacing, generous inner
   padding (16 pt horizontal, 14 pt vertical + 2 pt text inset). It auto-grows
   from 88 pt to 5 lines and then scrolls internally; the card grows with it.
-  The input area is a 14 pt rounded filled well (no stroke, no focus ring):
-  5 % black at rest in light appearance, 20 % in dark, deepening slightly on
-  focus. Placeholder `输入问题，回车发送…` is drawn in `placeholderTextColor`.
+  The input area is a 14 pt rounded filled well (no stroke, no focus ring)
+  painted with the DSH surface tokens listed above, deepening slightly on
+  focus. Placeholder `输入问题，回车发送…` is drawn in DSH label-tertiary.
 - **Text behaviours**: Enter sends (IME-aware), Shift+Enter inserts a line
   break, Esc closes and clears, ⌘V with an image on the pasteboard attaches a
   72×72 rounded thumbnail chip (10 pt radius, max 4, hover-only × remove
   button); ⌘V with plain text pastes text. A file-only clipboard gets an
   inline “no file attachments” hint instead of attaching a file.
-- **Footer** (32 pt tall): left `⌘V 粘图`, right
-  `Enter 发送 · Shift+Enter 换行 · Esc 关闭`, separated from the content above by
-  a 1 px `separatorColor` line (12 % alpha) 8 pt above the footer; the
-  **accent Send pill** (78×32 pt, `controlAccentColor` at rest, 13 pt medium
-  `发送`) sits on the right and has four states: disabled (8 % labelColor fill,
-  tertiary text), normal, sending (14 pt white-tinted spinner), sent
-  (150 ms `systemGreen` checkmark).
+- **Footer** (32 pt tall): left `⌘V 粘图` (label-secondary), right
+  `Enter 发送 · Shift+Enter 换行 · Esc 关闭` (label-tertiary), separated from
+  the content above by a 0.5 pt `border-l2` hairline 8 pt above the footer;
+  the **DSH primary Send pill** (78×32 pt, 13 pt medium `发送`) sits on the
+  right and has four states: disabled (`button-primary-dimmed` fill +
+  label-tertiary text), normal (monochrome primary fill +
+  `label-primary-foreground` text), sending (14 pt `label-primary-foreground`
+  spinner), sent (150 ms green-500 fill with white checkmark).
 - **Motion ≤ 250 ms**: open = 180 ms ease-out (opacity 0→1, 6 pt upward shift,
   card scale 0.98→1); close = 120 ms ease-in fade; success holds the checkmark
   for 150 ms and then closes. Motion only expresses state.

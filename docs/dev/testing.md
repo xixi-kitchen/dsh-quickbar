@@ -9,7 +9,7 @@
   `--ui-test-ack`（SUBMIT_OK / SUBMIT_FAIL / 15s 超时）、`--interaction-test`；
 - 源码断言：IME 回车保护、CFG/SUBMIT 字段、ack 生命周期、三 pill、
   **输入框必须在视图层级**、**标签必须裁剪**、**⌘V 必须路由到 paste:**、
-  **瞬时焦点丢失不得关窗**、设计常量（圆角 16 / 输入 13pt / 动效时长…）；
+  **瞬时焦点丢失不得关窗**、设计常量（圆角 20 / 输入 15pt / 动效时长…）；
 - 二进制大小报告。
 
 ## 2. 交互自检：`native/quickbar-hotkey cmd+shift+space --interaction-test`

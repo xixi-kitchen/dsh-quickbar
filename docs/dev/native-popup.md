@@ -47,9 +47,11 @@
 
 唯一权威是 [`native/DESIGN.md`](../../native/DESIGN.md)。要点：
 
-- 材质卡片（popover）、圆角 16、单层系统阴影、无外描边；
-- 三个 pill 下拉（工作区 / 模型 / 思考），11pt 说明 + 8pt chevron；
-- 输入 13pt（与控件一致），用**比卡片更深的一层填充**表示输入区，不用描边/聚焦环；
+- 材质卡片（popover）、圆角 20（720pt 宽）、单层系统阴影、无外描边；
+- 三个 pill 下拉（工作区 / 模型 / 思考），32pt 高、11pt 说明 + 10pt chevron；模型 pill 只显示模型名，provider 作为菜单副标题/tooltip；
+- 输入 15pt（v2 Airy Composer，控件仍 13pt），最小高 88pt，用**比卡片更深的一层填充**表示输入区，不用描边/聚焦环；
+- 圆角 20pt 的裁剪容器（普通 layer-backed NSView）包住 NSVisualEffectView 并作为 contentView；直接把 effect view 设成 contentView 会在圆角外留下直角阴影；
+- 发送按钮 78×32pt，底栏 32pt；
 - 底栏 11.5pt 提示 + 强调色「发送」按钮（禁用/发送中/成功三态）；
 - 动效 180ms 打开 / 120ms 关闭 / 150ms 成功停留；全部语义色，深浅色自适应；
 - 拖动位置按显示器记到 `NSUserDefaults`（`quickbar.popup.origin`）。

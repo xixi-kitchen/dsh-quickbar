@@ -1,113 +1,104 @@
 # Quickbar 浮窗 · 视觉与交互规范（native popup）
 
-> 面向 `native/quickbar-hotkey.m` 的 AppKit 实现。依据 `frontend-design` / `impeccable`
-> 的 Operate 表面规则：**熟悉感优先、克制、状态完整、一处海拔、一个动作一个强调色**。
-> 这是坐在任意桌面内容之上的"命令面板"，不是品牌页；它的成功标准是"消失于任务"。
+> 面向 `native/quickbar-hotkey.m` 的 AppKit 实现。方向：**Airy macOS Composer** —
+> 一块浮在任意桌面内容之上的圆角材质卡片，视觉主角是输入区；上方是安静、克制的
+> 上下文选择器，下方是一条轻盈的操作栏。成功标准是"从容、清晰、消失于任务"。
 
 ## 1. 概念方向
 
-**macOS 原生命令面板**：一块浮在桌面之上的圆角材质卡片，三层结构
-（选择器行 → 文本输入 → 操作/提示行）。视觉重心在**输入行**；其余元素退后。
-不做装饰性玻璃、不用渐变文字、不用 emoji 当图标。
+**macOS 原生轻量写作卡片**：选择器行 → 大输入区 → 操作栏 三层结构。与 v1 相比：
+更宽的卡片、更充足的留白、更大的输入字号与最小高度、32pt 的控件与按钮高度、
+模型名不再被"Provider · Model"长串挤到省略号。不做装饰性玻璃、不用渐变文字、
+不用 emoji 当图标。
 
 ## 2. 尺寸与布局
 
 | 元素 | 规格 |
 |---|---|
-| 卡片宽度 | 640 pt 固定（小屏限 `min(640, 屏宽 - 96)`） |
-| 圆角 | 16 pt（`layer.cornerRadius = 16`，`masksToBounds = NO` 于外层容器以便阴影） |
-| 内边距 | 水平 20 pt、垂直 16 pt；三行之间 12 pt |
-| 行高 | 选择器行 26 pt；输入区最小 44 pt，自动增高至 5 行（约 132 pt）后内部滚动 |
-| 位置 | 屏幕可见区域上 1/3 居中；**记住上次拖动位置**（NSUserDefaults），首次居中 |
-| 层级 | `NSFloatingWindowLevel`，`canJoinAllSpaces | fullScreenAuxiliary` |
-
-面板高度 = 顶栏 26 + 间距 12 + 输入区 + 间距 12 + 底栏 26 + 垂直内边距 32（随输入区增高而增高）。
+| 卡片宽度 | **720 pt**（小屏限 `min(720, 屏宽 - 96)`，最小 460，最低 320） |
+| 圆角 | **20 pt**；由一层普通 `NSView`（`_cardContainer`，layer-backed、`cornerRadius=20`、`masksToBounds=YES`）负责裁剪与承载系统窗口阴影 |
+| 材质层 | `NSVisualEffectView`（`.popover` / behindWindow / active）作为 `_cardContainer` 的子视图铺满；**不能直接作为 window.contentView**，否则窗口阴影和背景层在圆角外留下直角 |
+| 内边距 | 水平 **28 pt**、垂直 **24 pt**；行间距 **16 pt** |
+| 选择器行 | 高 **32 pt**，pill 间距 10 pt；宽度比例 32% / 44% / 剩余（工作区/模型/思考） |
+| 输入区 | 最小高度 **88 pt**，行高 15pt 字体 + 3pt lineSpacing，最多 5 行后内部滚动；圆角 **14 pt** |
+| 图片条 | 72×72 pt 缩略图（圆角 10），条高 72 + 上间距 12 |
+| 底栏 | 高 **32 pt**；分隔线上方间距见布局（footer 顶 + 8） |
+| 空态卡片高度 | 2×24 + 32 + 16 + 88 + 16 + 32 = **232 pt** |
+| 位置 | 屏幕可见区域上 1/3 居中；记住上次拖动位置（NSUserDefaults `quickbar.popup.origin`） |
 
 ## 3. 材质、层次、颜色
 
-- **材质**：`NSVisualEffectView`，`material = .hudWindow`（暗色）/ 跟随系统用 `.popover`；
-  `blendingMode = .behindWindow`，`state = .active`。前景内容全部用系统语义色。
-- **海拔只声明一次**：卡片用**柔和阴影**（offset `(0,-10)`、blur `28`、alpha `0.30`，
-  暗色下 `0.45`），**不再加外边框**。内部只允许 1px 分隔线（`separatorColor` 12% 透明）分隔底栏。
-- **颜色语义**（全部取自 AppKit 语义色，自动适配深浅色/强调色）：
-  - 输入文字 `labelColor`；占位符 `placeholderTextColor`（≥4.5:1）；
+- **材质**：`NSVisualEffectView`，`material = .popover`，`blendingMode = .behindWindow`，
+  `state = .active`，置于圆角裁剪容器内。前景全部使用系统语义色。
+- **海拔只声明一次**：使用 AppKit 系统窗口阴影（`hasShadow`），圆角外不得出现
+  直角阴影/底色。**不添加任何 layer 外边框**。
+- **颜色语义**（AppKit 语义色，自动适配深浅色/强调色）：
+  - 输入文字 `labelColor`；占位符 `placeholderTextColor`；
   - 次级文字（选择器标签、快捷键提示）`secondaryLabelColor`；禁用 `tertiaryLabelColor`；
-  - 强调色 **只用于**：发送按钮底色（`controlAccentColor`）、输入框聚焦环、图像缩略图选中描边；
-  - 错误 `systemRed`；成功态用 `systemGreen` 仅在"已发送"的 150ms 反馈里出现。
-- **输入区不用描边**：用比卡片更深的一层填充色标识输入区（深色 22% 黑、浅色 6% 黑）；
-  聚焦时把这层填充再加深一点（深色 +7%、浅色 +4%），不加任何边框/描边。
-- **插图预览**：粘贴后出现 72×72 缩略图（整图等比缩放、不裁切）（圆角 8、深色底 18% + 1px separator 描边 45%），
-  右上角 hover 出现移除按钮；同时在输入区下方显示一行中性提示「已添加图片 N/4」（2.5s 自动消失）。
-- **粘图入口**：底栏左侧的「⌘V 粘图」是可点击按钮（不是纯提示），用于剪贴板管理器把 ⌘V
-  发给别的 App、浮窗收不到粘贴时的手动兜底。
-- **⌘V 路由**：助手是无菜单栏的 accessory 进程，必须自建 Edit 菜单（Undo/Cut/Copy/Paste/
-  Select All）并在 `QBPasteTextView` 的 `performKeyEquivalent:` 兜底，否则 ⌘V 根本不会
-  走到 `paste:`（这是"粘了没反应"的根因）。
-- **无外边框 + 有内部阴影**：避免"幽灵卡片"（1px 边框 + 宽阴影同时存在）。
+  - 强调色只用于：可发送时的发送按钮底色（`controlAccentColor`）、发送中 spinner；
+  - 错误 `systemRed`；成功态用 `systemGreen`（仅 150ms 已发送反馈）。
+- **输入区不用描边**：比卡片更深一层的填充色标识输入区——浅色 5% 黑、深色 20% 黑；
+  聚焦时各再加深 3.5% / 6%，不加边框、不加外层 focus ring。
+- **选择器 Pill**：静止 8% `labelColor`，hover 12%；圆角为高度一半（16pt）。
+- **缩略图**：72×72、圆角 10、深色底 18% + 1px separator；hover 显示移除按钮。
+- **粘图入口**：底栏左侧「⌘V 粘图」是可点击的 borderless 按钮（手动粘贴兜底）。
 
 ## 4. 排版
 
-- 单一字族：**系统字体**（`NSFont.systemFont`，SF Pro）。Operate 表面不需要展示字体。
-- 固定字号（不做流式）：
-  - 输入文字 **13 pt**（与其他控件一致），行高 1.35（`NSParagraphStyle.lineSpacing ≈ 2`）；
-  - 选择器按钮文字 **13 pt**（medium 字重）；选择器小标签 **11 pt**（secondary，全大写不加字距）；
-  - 底栏快捷键提示 **11.5 pt**（secondary）；数字（pid/计数）使用 tabular（`monospacedDigitSystemFont`）。
-- 字重对比只两档：regular（正文）/ medium（可操作控件）。不用 bold 做强调。
+- 单一字族：系统字体（SF Pro）。
+- 固定字号：
+  - 输入文字 **15 pt** regular，`lineSpacing = 3`；
+  - 选择器按钮文字 **13 pt** medium；选择器小标签 **11 pt** regular，`secondaryLabelColor`；
+  - 底栏快捷键提示 **11.5 pt** regular；错误文案 **13 pt**；
+  - 发送按钮文字 **13 pt** medium。
+- 模型选择器：选中态只显示**模型名**（如 `DeepSeek-V4-Flash`），不再在窄 pill 里显示
+  `Provider · Model`；打开菜单时 provider 作为菜单项副标题（macOS 14.4+ `subtitle`）
+  与 tooltip 出现，保证可区分同名模型。
 
-## 5. 组件词汇（全休系统控件或自绘同构）
+## 5. 组件词汇
 
-1. **选择器 Pill（3 个）**：`NSPopUpButton` 去掉原生边框（`isBordered = false`，
-   `bezelStyle` 不适用），放在一个 26pt 高、radius 13（pill）的 `NSVisualEffectView` 或
-   自绘背景容器里（背景 `quaternaryLabelColor` 8%）；hover 时提高到 12%。
-   文本前加 11pt 小标签（工作区/模型/思考）；右侧 8pt chevron（`chevron.down` 用
-   `NSImage(systemSymbolName:)`）。
-2. **输入区**：`NSScrollView` + 自绘 `NSTextView`，`drawsBackground = false`，
-   `textContainerInset = (0, 2)`，`isRichText = false`，`isAutomaticQuoteSubstitutionEnabled = false`
-   （中文输入法下不要智能标点）。占位符用 NSTextField 叠加或 `placeholderString` 等价实现。
-3. **图像缩略图条**（粘图后出现）：56×56 圆角 8，右侧 4px 内边距；右上角 16pt 圆形 × 按钮
-   （`xmark.circle.fill`，hover 才显示）；最多 4 张。条高 64（含 8pt 上间距）。
-4. **发送按钮**：右侧 26pt 高 pill，默认 `controlAccentColor` 底 + `alternateSelectedControlTextColor`
-   文字 "发送"（13pt medium）；`sending` 时替换为 14pt `NSProgressIndicator`（spinning，tint 白）；
-   `sent` 时 150ms 内显示 `checkmark`；`disabled` 时 `quaternaryLabelColor` 底。
-5. **底栏**：左：`⌘V 粘图` 提示（11.5pt secondary，仅当支持粘图时）；右：`Enter 发送 · Shift+Enter 换行 · Esc 关闭`。
-   左/右之间弹性空白。底栏上方 1px 分隔线（`separatorColor` 12%）。
+1. **选择器 Pill（3 个）**：32pt 高、radius 16；`NSPopUpButton` 无边框、无原生箭头；
+   左侧 14pt 内边距放 11pt 标签，右侧 14pt 内边距放 10pt `chevron.down`；
+   标签与 popup 文本间隔 8pt；文本超长截断在 text 内部（标签不截断）。
+2. **输入区**：`QBInputContainer`（自绘圆角填充 + 占位符）+ `NSScrollView` +
+   `QBPasteTextView`（透明纯文本 NSTextView，undo、无智能标点）。
+   内边距 16/14 + 文本 inset 2；占位符 `输入问题，回车发送…` 与首行基线对齐。
+3. **图像缩略图条**：粘图后出现，72×72 圆角 10，最多 4 张。
+4. **发送按钮**：78×32 pt pill；normal=accent/alt text；hover 加 8% 白；pressed 加 8% 黑；
+   disabled=8% labelColor 底 + tertiaryLabel 文字；sending=14pt spinner；sent=150ms check。
+5. **底栏**：左「⌘V 粘图」；右「Enter 发送 · Shift+Enter 换行 · Esc 关闭」+ 发送按钮；
+   上方 1px `separatorColor` 12% 分隔线，位于 footer 顶上方 8pt。
 
 ## 6. 状态与动效
 
 | 状态 | 表现 |
 |---|---|
-| 打开 | 180ms ease-out：opacity 0→1、位移 6pt 上移、scale 0.98→1（用 `NSAnimationContext` + layer transform 或逐帧） |
-| 关闭 | 120ms fade（Esc / 点击外部 / 再按快捷键） |
-| 发送中 | 发送按钮 spinner；输入禁用但文字保留；面板不关闭 |
-| 成功 | 150ms 内按钮变 checkmark，然后淡出关闭 |
-| 失败 | 输入区下方 8pt 处一行 `systemRed` 文本（错误原因），文字保留可重试 |
-| 冲突 | 面板不弹出；由 Host/前端提示（见 v5 契约） |
+| 打开 | 180ms ease-out：opacity 0→1、上移 6pt、scale 0.98→1 |
+| 关闭 | 120ms ease-in fade |
+| 发送中 | 按钮 spinner；输入禁用；面板不关闭 |
+| 成功 | 150ms `systemGreen` checkmark 后关闭 |
+| 失败 | 输入区下 10pt 处一行 systemRed 文本（18pt 高），保留文字可重试 |
+| 冲突 | 不弹窗，Host/前端提示 |
 
-- 动效只表达状态，不做编排；所有时长 ≤ 250ms。
-- 点击卡片外部 / 切到别的 App → 关闭（保留草稿，只有 Esc 会清空）。
-- **瞬时焦点丢失不算点外部**：输入法候选窗、剪贴板历史选择器（非激活面板）、系统面板
-  都会短暂抢走 key window；此时 App 仍处于激活态，浮窗**保持可见**并等焦点回来，
-  否则粘贴类工具一点就整框消失。只有激活态变了（真正切到别的 App）才关闭。
-- 再次按快捷键 → 打开/关闭切换。
+动效 ≤ 250ms；只表达状态。点击外部/切走 App 关闭并保留草稿；Esc 清空并关闭；
+瞬时焦点丢失（IME 候选窗、剪贴板选择器）不关闭。
 
 ## 7. 键盘与交互细则
 
-- `Enter` 发送（`insertNewline:`，且 `hasMarkedText` 为真时先让输入法上屏）。
-- `Shift+Enter` 换行；`Esc` 关闭（清空内容）；`⌘V` 粘图（不插入文本）。
-- 点击外部关闭；再次按全局快捷键：可见则关闭，不可见则打开。
-- 记住上次位置（`NSUserDefaults` key `quickbar.popup.origin`），每次打开若屏幕变化则回退居中。
+- Enter 发送（IME `hasMarkedText` 时不拦）；Shift+Enter 换行；Esc 关闭清空；⌘V 粘图。
+- 选择器菜单打开时的追踪由 `_menuTracking` 排除出"点击外部"判断。
+- 记住位置 `quickbar.popup.origin`；多显示器/全屏 Space 正常。
 
-## 8. 禁止项（来自 craft floor）
+## 8. 禁止项
 
-- 不加外边框；不做装饰性玻璃/渐变文字；不用 emoji 当图标；不用等宽字体装"技术感"；
-  不做错误弹窗（用内联错误行）；卡片圆角不超过 16；控件不做无意义动效。
-- 占位符/正文对比度 ≥ 4.5:1；所有状态（默认/hover/focus/active/disabled/loading/error）必须实现。
+- 不加外边框；不做装饰性玻璃/渐变文字；不用 emoji 当图标；不做无意义动效；
+  不把 `NSVisualEffectView` 直接当 contentView（圆角/阴影直角 bug）。
 
 ## 9. 验收
 
-- [ ] 深浅色两种系统外观下均正确（语义色 + material 自动适配）。
-- [ ] 长文本自动增高至 5 行后滚动；Shift+Enter 换行、Enter 发送、中文输入法回车不误发。
-- [ ] 粘图：⌘V 出现缩略图、可删、随发送进入会话。
-- [ ] 快捷键切换开合；点击外部关闭；Esc 关闭。
-- [ ] 发送中/成功/失败三态可见；失败后文字保留。
-- [ ] 拖动后再次打开位置保持；多显示器/全屏 Space 正常。
+- [ ] 浅/深色系统外观均正确；圆角外无直角阴影或方形底色。
+- [ ] 多行输入自动增高至 5 行后内部滚动；IME 安全、Shift+Enter、Enter 发送正常。
+- [ ] ⌘V 粘图：缩略图、移除、上限 4；导出 payload 带图片。
+- [ ] 发送中/成功/失败三态；失败保留文字。
+- [ ] 选择器 pill、输入框、底栏在 720pt 宽度下不拥挤；模型名完整显示（长名截断仅发生在文字层）。
+- [ ] `native/check.sh` 全部通过（交互自检的几何常量与设计一致）。

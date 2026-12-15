@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.2 — 2026-12-15
+
+Native popup visual refresh ("Airy Composer") and the rounded-corner shadow fix.
+
+### Native popup
+- Fix square corners showing behind the rounded card: the `NSVisualEffectView`
+  is now a subview of a layer-backed clipping `NSView` (20 pt radius,
+  `masksToBounds`) that is the window's content view, so both the backdrop and
+  AppKit's window shadow follow the rounded shape.
+- More breathing room: card 640 → 720 pt, corner radius 16 → 20, padding
+  20/16 → 28/24, section gap 12 → 16; selector pills 26 → 32 pt tall with
+  wider proportions and 14 pt inner padding; model pill shows just the model
+  name (provider becomes the menu subtitle + tooltip).
+- Input promoted to the visual hero: 13 → 15 pt with 3 pt line spacing,
+  minimum height 44 → 88 pt (auto-grows to 5 lines then scrolls), radius
+  10 → 14, softer fill.
+- Footer/action row: 32 pt tall, send pill 78×32 pt, softer disabled fill;
+  separator 8 pt above the footer; error row spacing increased.
+- `--interaction-test` and `native/check.sh` updated for the new geometry and
+  the clipped-container check; all 65 checks pass.
+
 ## 0.2.1 — 2026-12-15
 
 Compatibility release for DeepSeek Harness 0.3.x (verified on 0.3.0-rc.2).

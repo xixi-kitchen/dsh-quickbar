@@ -84,39 +84,45 @@ helper stays alive until `SIGTERM`/`SIGINT`.
 - Borderless / frameless `NSPanel` subclass that can become key (`QBPanel`),
   `NSFloatingWindowLevel`, `CanJoinAllSpaces | FullScreenAuxiliary`,
   `movableByWindowBackground`, no window animation.
-- **Material card**: `NSVisualEffectView` with `material = .popover`
-  (follows light/dark system appearance), `blendingMode = .behindWindow`,
-  rounded to **16 pt** (`layer.cornerRadius`, `masksToBounds`), **single
-  elevation** from AppKit's window shadow (`hasShadow`), **no outer border**.
-  The card is **640 pt** wide (`min(640, screenWidth - 96)`) and its height
-  follows the content: vertical inset 16 + toolbar 26 + gap 12 + input
-  (44 min, auto-grow to 5 lines) + optional image strip 64 + optional error row
-  + gap 12 + footer 26 + vertical inset 16 → the empty single-line card is
-  **152 pt** tall (the interaction self-check asserts this).
-- **Pill selector row** (26 pt tall, radius 13): three borderless
-  `NSPopUpButton`s (workspace / model `Provider · Model` / reasoning effort),
-  each inside a pill with a 11 pt secondary caption (`工作区` / `模型` / `思考`),
-  13 pt medium button text, 8 pt `chevron.down` SF Symbol on the right, and a
-  subtle hover fill (8 % → 12 %). When the model changes, the effort menu is
-  rebuilt from that model's `efforts` and defaults to its `defaultEffort`.
+- **Material card**: a layer-backed clipping container (20 pt corner radius,
+  `masksToBounds`) holds the `NSVisualEffectView` (`material = .popover`,
+  `blendingMode = .behindWindow`). The wrapper is the window's content view so
+  the backdrop and AppKit's window shadow both follow the rounded shape — an
+  effect view used directly as `contentView` leaves square corners behind the
+  rounded card. Single elevation from AppKit's window shadow (`hasShadow`),
+  no outer border. The card is **720 pt** wide (`min(720, screenWidth - 96)`)
+  and its height follows the content: vertical inset 24 + toolbar 32 + gap 16
+  + input (88 min, auto-grow to 5 lines) + optional image strip + optional
+  error row + gap 16 + footer 32 + vertical inset 24 → the empty single-line
+  card is **232 pt** tall (asserted by `--interaction-test`).
+- **Pill selector row** (32 pt tall, radius 16): three borderless
+  `NSPopUpButton`s (workspace / model / reasoning effort), each inside a pill
+  with an 11 pt secondary caption (`工作区` / `模型` / `思考`), 13 pt medium
+  button text, a 10 pt `chevron.down` SF Symbol on the right, generous pill
+  inset (14 pt), and a subtle hover fill (8 % → 12 %). The selected model title
+  is the model name alone; the menu item's subtitle (macOS 14.4+) and tooltip
+  carry the provider (`DeepSeek Account`). When the model changes, the effort
+  menu is rebuilt from that model's `efforts` and defaults to its `defaultEffort`.
 - **Multi-line input**: `NSScrollView` + transparent plain-text `NSTextView`
   (`drawsBackground = NO`, `isRichText = NO`, smart quotes/dashes/text
-  replacement/spelling off), 17 pt with 4 pt line spacing. It auto-grows from
-  44 pt to 5 lines (~126 pt) and then scrolls internally; the card grows with it.
-  A 2 pt rounded focus ring in 18 % `controlAccentColor` is drawn behind the
-  text while the input is focused, and the placeholder
-  “输入问题，回车发送…” is drawn in `placeholderTextColor`.
+  replacement/spelling off), **15 pt** with 3 pt line spacing, generous inner
+  padding (16 pt horizontal, 14 pt vertical + 2 pt text inset). It auto-grows
+  from 88 pt to 5 lines and then scrolls internally; the card grows with it.
+  The input area is a 14 pt rounded filled well (no stroke, no focus ring):
+  5 % black at rest in light appearance, 20 % in dark, deepening slightly on
+  focus. Placeholder `输入问题，回车发送…` is drawn in `placeholderTextColor`.
 - **Text behaviours**: Enter sends (IME-aware), Shift+Enter inserts a line
   break, Esc closes and clears, ⌘V with an image on the pasteboard attaches a
-  **56×56 rounded thumbnail chip** (max 4, hover-only × remove button); ⌘V with
-  plain text pastes text. A file-only clipboard gets an inline “no file
-  attachments” hint instead of attaching a file.
-- **Footer**: left `⌘V 粘图`, right
+  72×72 rounded thumbnail chip (10 pt radius, max 4, hover-only × remove
+  button); ⌘V with plain text pastes text. A file-only clipboard gets an
+  inline “no file attachments” hint instead of attaching a file.
+- **Footer** (32 pt tall): left `⌘V 粘图`, right
   `Enter 发送 · Shift+Enter 换行 · Esc 关闭`, separated from the content above by
-  a 1 px `separatorColor` line (12 % alpha); the **accent Send pill** (26 pt,
-  `controlAccentColor` at rest, 13 pt medium `发送`) sits on the right and has
-  four states: disabled (`quaternaryLabelColor` fill, tertiary text), normal,
-  sending (14 pt white-tinted spinner), sent (150 ms `systemGreen` checkmark).
+  a 1 px `separatorColor` line (12 % alpha) 8 pt above the footer; the
+  **accent Send pill** (78×32 pt, `controlAccentColor` at rest, 13 pt medium
+  `发送`) sits on the right and has four states: disabled (8 % labelColor fill,
+  tertiary text), normal, sending (14 pt white-tinted spinner), sent
+  (150 ms `systemGreen` checkmark).
 - **Motion ≤ 250 ms**: open = 180 ms ease-out (opacity 0→1, 6 pt upward shift,
   card scale 0.98→1); close = 120 ms ease-in fade; success holds the checkmark
   for 150 ms and then closes. Motion only expresses state.

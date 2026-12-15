@@ -84,31 +84,33 @@ enum {
 /* Visual constants — keep in sync with native/DESIGN.md (authoritative).     */
 /* ------------------------------------------------------------------------- */
 
-/* Card geometry (points). */
-static const CGFloat kQBCardWidth = 640.0;
-static const CGFloat kQBCardCornerRadius = 16.0;
-static const CGFloat kQBHorizontalInset = 20.0;
-static const CGFloat kQBVerticalInset = 16.0;
-static const CGFloat kQBSectionGap = 12.0;
-static const CGFloat kQBToolbarHeight = 26.0;
-static const CGFloat kQBInputMinHeight = 44.0;
+/* Card geometry (points) — v2 "airy composer" (native/DESIGN.md). */
+static const CGFloat kQBCardWidth = 720.0;
+static const CGFloat kQBCardCornerRadius = 20.0;
+static const CGFloat kQBHorizontalInset = 28.0;
+static const CGFloat kQBVerticalInset = 24.0;
+static const CGFloat kQBSectionGap = 16.0;
+static const CGFloat kQBToolbarHeight = 32.0;
+static const CGFloat kQBInputMinHeight = 88.0;
 static const NSUInteger kQBInputMaxLines = 5;
-static const CGFloat kQBFooterHeight = 26.0;
+static const CGFloat kQBInputCornerRadius = 14.0;
+static const CGFloat kQBInputTextInsetY = 2.0;
+static const CGFloat kQBFooterHeight = 32.0;
 static const CGFloat kQBImageChipSize = 72.0;
-static const CGFloat kQBImageChipCornerRadius = 8.0;
+static const CGFloat kQBImageChipCornerRadius = 10.0;
 static const CGFloat kQBImageChipGap = 8.0;
-static const CGFloat kQBImageStripGap = 8.0;
-static const CGFloat kQBErrorGap = 8.0;
-static const CGFloat kQBErrorHeight = 17.0;
-static const CGFloat kQBSendButtonWidth = 62.0;
-static const CGFloat kQBSendButtonHeight = 26.0;
-static const CGFloat kQBMinCardWidth = 400.0;
+static const CGFloat kQBImageStripGap = 12.0;
+static const CGFloat kQBErrorGap = 10.0;
+static const CGFloat kQBErrorHeight = 18.0;
+static const CGFloat kQBSendButtonWidth = 78.0;
+static const CGFloat kQBSendButtonHeight = 32.0;
+static const CGFloat kQBMinCardWidth = 460.0;
 static const CGFloat kQBToolbarWidgetGap = 10.0;
-static const CGFloat kQBInputContainerInsetX = 4.0;
-static const CGFloat kQBInputContainerInsetY = 2.0;
+static const CGFloat kQBInputContainerInsetX = 16.0;
+static const CGFloat kQBInputContainerInsetY = 14.0;
 
 /* Fixed type scale (no fluid sizes; DESIGN.md §4). */
-static const CGFloat kQBInputFontSize = 13.0;
+static const CGFloat kQBInputFontSize = 15.0;
 /* Grace period before a lost key window closes the palette: transient focus
  * grabs (IME candidates, clipboard pickers) hand focus back within it. */
 static const NSTimeInterval kBQResignHideDelay = 0.35;
@@ -117,7 +119,7 @@ static const CGFloat kQBHintFontSize = 11.5;
 static const CGFloat kQBSmallLabelFontSize = 11.0;
 static const CGFloat kQBSendFontSize = 13.0;
 static const CGFloat kQBErrorFontSize = 13.0;
-static const CGFloat kQBInputLineSpacing = 2.0;
+static const CGFloat kQBInputLineSpacing = 3.0;
 
 /* Motion budget (milliseconds) — motion only expresses state, never > 250 ms. */
 enum {
@@ -571,6 +573,11 @@ typedef NS_ENUM(NSInteger, QBSendState) {
 
 @interface QBController : NSObject <NSTextViewDelegate, NSMenuDelegate, NSWindowDelegate> {
     QBPanel *_panel;
+    /* Layer-backed clipping wrapper. NSVisualEffectView as the window's content
+       view ignores its own corner mask for the backdrop and the window shadow,
+       which left square corners behind the rounded card; the visual effect view
+       lives inside this rounded, clipping container instead. */
+    NSView *_cardContainer;
     NSVisualEffectView *_cardView;
     QBInputContainer *_inputContainer;
     NSScrollView *_inputScroll;
@@ -1035,7 +1042,7 @@ typedef NS_ENUM(NSInteger, QBSendState) {
 
     switch (_sendState) {
         case QBSendStateDisabled:
-            fill = [NSColor quaternaryLabelColor];
+            fill = [[NSColor labelColor] colorWithAlphaComponent:0.08];
             break;
         case QBSendStateSent:
             fill = [NSColor systemGreenColor];
@@ -1147,14 +1154,14 @@ typedef NS_ENUM(NSInteger, QBSendState) {
         BOOL dark = [[self.effectiveAppearance
             bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]]
             isEqualToString:NSAppearanceNameDarkAqua];
-        CGFloat alpha = dark ? 0.22 : 0.06;
+        CGFloat alpha = dark ? 0.20 : 0.05;
         if (_focused) {
-            alpha += dark ? 0.07 : 0.04;
+            alpha += dark ? 0.06 : 0.035;
         }
         {
             NSBezierPath *fill = [NSBezierPath bezierPathWithRoundedRect:bounds
-                                                                 xRadius:10.0
-                                                                 yRadius:10.0];
+                                                                 xRadius:kQBInputCornerRadius
+                                                                 yRadius:kQBInputCornerRadius];
             [[[NSColor blackColor] colorWithAlphaComponent:alpha] setFill];
             [fill fill];
         }
@@ -1169,7 +1176,8 @@ typedef NS_ENUM(NSInteger, QBSendState) {
         CGFloat lineHeight = ceil([font ascender] - [font descender] + [font leading]);
         [@"输入问题，回车发送…" drawAtPoint:NSMakePoint(kQBInputContainerInsetX,
                                                      NSHeight(bounds) -
-                                                         kQBInputContainerInsetY - lineHeight)
+                                                         kQBInputContainerInsetY -
+                                                         kQBInputTextInsetY - lineHeight)
                           withAttributes:attributes];
     }
 }
@@ -1388,6 +1396,7 @@ static NSImage *qb_make_test_image(void) {
     [self invalidateTransientErrorTimer];
     [_panel release];
     [_cardView release];
+    [_cardContainer release];
     [_errorText release];
     [_errorLabel release];
     [_footerLeft release];
@@ -1592,15 +1601,20 @@ static NSImage *qb_make_test_image(void) {
     NSMutableParagraphStyle *paragraph;
     NSFont *inputFont;
 
+    _cardContainer = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, _cardWidth, 160.0)];
+    [_cardContainer setWantsLayer:YES];
+    [[_cardContainer layer] setCornerRadius:kQBCardCornerRadius];
+    [[_cardContainer layer] setMasksToBounds:YES];
+    [[_cardContainer layer] setBackgroundColor:[[NSColor clearColor] CGColor]];
+    [_cardContainer setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+
     _cardView = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(0, 0, _cardWidth, 160.0)];
     [_cardView setMaterial:NSVisualEffectMaterialPopover];
     [_cardView setBlendingMode:NSVisualEffectBlendingModeBehindWindow];
     [_cardView setState:NSVisualEffectStateActive];
-    [_cardView setWantsLayer:YES];
-    [[_cardView layer] setCornerRadius:kQBCardCornerRadius];
-    [[_cardView layer] setMasksToBounds:YES];
     [_cardView setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
-    [_panel setContentView:_cardView];
+    [_cardContainer addSubview:_cardView];
+    [_panel setContentView:_cardContainer];
 
     [self buildPillInto:&_workspacePill
                     tag:&_workspaceTag
@@ -1661,7 +1675,7 @@ static NSImage *qb_make_test_image(void) {
     [textView setMinSize:NSMakeSize(0.0, 0.0)];
     [textView setMaxSize:NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX)];
     [textView setAutoresizingMask:NSViewWidthSizable];
-    [textView setTextContainerInset:NSMakeSize(0.0, kQBInputContainerInsetY)];
+    [textView setTextContainerInset:NSMakeSize(0.0, kQBInputTextInsetY)];
     [[textView textContainer] setWidthTracksTextView:YES];
     [[textView textContainer] setLineFragmentPadding:0.0];
     [textView setContinuousSpellCheckingEnabled:NO];
@@ -1789,7 +1803,8 @@ static NSImage *qb_make_test_image(void) {
         lineHeight = [font ascender] - [font descender];
     }
     lineHeight = ceil(lineHeight + kQBInputLineSpacing);
-    return ceil(lineHeight * (CGFloat)kQBInputMaxLines + 2.0 * kQBInputContainerInsetY + 2.0);
+    return ceil(lineHeight * (CGFloat)kQBInputMaxLines + 2.0 * kQBInputTextInsetY +
+                2.0 * kQBInputContainerInsetY + 2.0);
 }
 
 - (CGFloat)rawTextHeight {
@@ -1811,7 +1826,7 @@ static NSImage *qb_make_test_image(void) {
     }
     {
         NSRect used = [[textView layoutManager] usedRectForTextContainer:textContainer];
-        return ceil(NSMaxY(used)) + 2.0 * kQBInputContainerInsetY + 2.0;
+        return ceil(NSMaxY(used)) + 2.0 * kQBInputTextInsetY + 2.0 * kQBInputContainerInsetY + 2.0;
     }
 }
 
@@ -1845,9 +1860,9 @@ static NSImage *qb_make_test_image(void) {
     NSDictionary *tagAttributes = [NSDictionary dictionaryWithObject:tagFont
                                                               forKey:NSFontAttributeName];
     CGFloat tagWidth = ceil([[tag stringValue] sizeWithAttributes:tagAttributes].width) + 8.0;
-    CGFloat tagX = 10.0;
-    CGFloat chevronSize = 8.0;
-    CGFloat chevronX = width - 10.0 - chevronSize;
+    CGFloat tagX = 14.0;
+    CGFloat chevronSize = 10.0;
+    CGFloat chevronX = width - 14.0 - chevronSize;
     CGFloat popupX;
     CGFloat popupWidth;
 
@@ -1858,8 +1873,8 @@ static NSImage *qb_make_test_image(void) {
         [chevron setFrame:NSMakeRect(chevronX, floor((height - chevronSize) / 2.0),
                                      chevronSize, chevronSize)];
     }
-    popupX = tagX + tagWidth + 6.0;
-    popupWidth = chevronX - 4.0 - popupX;
+    popupX = tagX + tagWidth + 8.0;
+    popupWidth = chevronX - 8.0 - popupX;
     if (popupWidth < 20.0) {
         popupWidth = 20.0;
     }
@@ -1869,8 +1884,8 @@ static NSImage *qb_make_test_image(void) {
 }
 
 - (void)layoutToolbarRowAtY:(CGFloat)y width:(CGFloat)innerWidth {
-    CGFloat workspaceWidth = floor((innerWidth - 2.0 * kQBToolbarWidgetGap) * 0.26);
-    CGFloat modelWidth = floor((innerWidth - 2.0 * kQBToolbarWidgetGap) * 0.50);
+    CGFloat workspaceWidth = floor((innerWidth - 2.0 * kQBToolbarWidgetGap) * 0.32);
+    CGFloat modelWidth = floor((innerWidth - 2.0 * kQBToolbarWidgetGap) * 0.44);
     CGFloat effortWidth = innerWidth - 2.0 * kQBToolbarWidgetGap - workspaceWidth - modelWidth;
     CGFloat x = kQBHorizontalInset;
 
@@ -1942,6 +1957,7 @@ static NSImage *qb_make_test_image(void) {
         _suppressMoveSave = NO;
         [_panel invalidateShadow];
     }
+    [_cardContainer setFrame:NSMakeRect(0, 0, width, height)];
     [_cardView setFrame:NSMakeRect(0, 0, width, height)];
 
     toolbarY = height - kQBVerticalInset - kQBToolbarHeight;
@@ -1952,7 +1968,8 @@ static NSImage *qb_make_test_image(void) {
     [_inputContainer setFrame:NSMakeRect(kQBHorizontalInset, inputY, innerWidth, _inputHeight)];
     [_inputScroll setFrame:NSInsetRect([_inputContainer bounds], kQBInputContainerInsetX,
                                        kQBInputContainerInsetY)];
-    textHeight = MAX([self rawTextHeight], NSHeight([_inputScroll bounds]));
+    textHeight = MAX([self rawTextHeight] - 2.0 * kQBInputContainerInsetY,
+                     NSHeight([_inputScroll bounds]));
     [_textView setFrameSize:NSMakeSize(NSWidth([_inputScroll bounds]), textHeight)];
     [_inputScroll setHasVerticalScroller:([self rawTextHeight] > _inputHeight + 0.5)];
     cursor = inputY;
@@ -1983,7 +2000,7 @@ static NSImage *qb_make_test_image(void) {
     [_footerLeft setFrame:NSMakeRect(kQBHorizontalInset,
                                      footerY + floor((kQBFooterHeight - 16.0) / 2.0), hintWidth,
                                      16.0)];
-    [_separator setFrame:NSMakeRect(kQBHorizontalInset, footerY + kQBFooterHeight + 5.0,
+    [_separator setFrame:NSMakeRect(kQBHorizontalInset, footerY + kQBFooterHeight + 8.0,
                                     innerWidth, 1.0)];
 
     [_inputContainer setShowsPlaceholder:(_textView.string.length == 0)];
@@ -2137,10 +2154,18 @@ static NSImage *qb_make_test_image(void) {
                 [entry setObject:(defaultEffort != nil ? defaultEffort : @"") forKey:@"defaultEffort"];
                 [entries addObject:entry];
 
-                title = providerName != nil
-                            ? [NSString stringWithFormat:@"%@ · %@", providerName, modelName]
-                            : modelName;
+                /* The selected item is rendered inside the narrow pill, so its
+                   title is the model name alone; the provider becomes the menu
+                   item's subtitle so the open menu still identifies it. */
+                title = modelName;
                 qb_popup_add_item(_modelPopup, title, entry);
+                if (providerName != nil) {
+                    if (@available(macOS 14.4, *)) {
+                        [[_modelPopup lastItem] setSubtitle:providerName];
+                    }
+                    [[_modelPopup lastItem] setToolTip:
+                        [NSString stringWithFormat:@"%@ · %@", providerName, modelName]];
+                }
 
                 if (wantedProvider != nil && wantedModel != nil && providerId != nil &&
                     [providerId isEqualToString:wantedProvider] &&
@@ -2936,26 +2961,28 @@ static NSImage *qb_make_test_image(void) {
                              kQBSentHoldMs == 150)
                   format:@"motion open=%dms close=%dms sent=%dms (all <= 250ms)",
                          kQBOpenDurationMs, kQBCloseDurationMs, kQBSentHoldMs];
-    [self logInteraction:(kQBCardCornerRadius == 16.0 && kQBToolbarHeight == 26.0 &&
-                             kQBInputMinHeight == 44.0 && kQBInputMaxLines == 5 &&
-                             kQBImageChipSize == 72.0 && kQBSendButtonHeight == 26.0)
-                  format:@"geometry card-radius=16 toolbar=26 input-min=44 max-lines=5 "
-                         @"chip=72 send=26"];
-    [self logInteraction:(kQBInputFontSize == 13.0 && kQBControlFontSize == 13.0 &&
+    [self logInteraction:(kQBCardCornerRadius == 20.0 && kQBToolbarHeight == 32.0 &&
+                             kQBInputMinHeight == 88.0 && kQBInputMaxLines == 5 &&
+                             kQBImageChipSize == 72.0 && kQBSendButtonHeight == 32.0)
+                  format:@"geometry card-radius=20 toolbar=32 input-min=88 max-lines=5 "
+                         @"chip=72 send=32"];
+    [self logInteraction:(kQBInputFontSize == 15.0 && kQBControlFontSize == 13.0 &&
                              kQBHintFontSize == 11.5 && kQBSmallLabelFontSize == 11.0)
-                  format:@"type-scale input=13 controls=13 hints=11.5 pills=11"];
+                  format:@"type-scale input=15 controls=13 hints=11.5 pills=11"];
     {
-        BOOL cardOk = [_cardView isKindOfClass:[NSVisualEffectView class]] &&
-                      [[_cardView layer] cornerRadius] == kQBCardCornerRadius &&
-                      [[_cardView layer] masksToBounds] &&
-                      [[_cardView layer] borderWidth] == 0.0 &&
+        BOOL cardOk = _cardContainer != nil && [_cardView isKindOfClass:[NSVisualEffectView class]] &&
+                      [_panel contentView] == _cardContainer &&
+                      [_cardView superview] == _cardContainer &&
+                      [[_cardContainer layer] cornerRadius] == kQBCardCornerRadius &&
+                      [[_cardContainer layer] masksToBounds] &&
+                      [[_cardContainer layer] borderWidth] == 0.0 &&
                       [_panel hasShadow] && [_panel level] == NSFloatingWindowLevel &&
                       ([_panel collectionBehavior] &
                        NSWindowCollectionBehaviorCanJoinAllSpaces) != 0 &&
                       ([_panel collectionBehavior] &
                        NSWindowCollectionBehaviorFullScreenAuxiliary) != 0;
         [self logInteraction:cardOk
-                      format:@"card material=popover radius=16 masks=YES outer-border=none "
+                      format:@"card material=popover radius=20 masks=YES outer-border=none "
                              @"single-system-shadow floating/all-spaces/fullscreen-aux"];
     }
     {
@@ -2971,7 +2998,7 @@ static NSImage *qb_make_test_image(void) {
                        [[_textView string] length] == 0 && ![_textView isRichText] &&
                        ![_textView drawsBackground] &&
                        inputFont != nil &&
-                       fabs([inputFont pointSize] - 13.0) < 0.01 &&
+                       fabs([inputFont pointSize] - 15.0) < 0.01 &&
                        ![_textView isAutomaticQuoteSubstitutionEnabled] &&
                        [_sendButton sendState] == QBSendStateDisabled &&
                        [[_footerRight stringValue] rangeOfString:@"Enter 发送"].location != NSNotFound &&
@@ -2979,7 +3006,7 @@ static NSImage *qb_make_test_image(void) {
                        [[_footerRight stringValue] rangeOfString:@"Esc 关闭"].location != NSNotFound &&
                        [[self footerLeftText] rangeOfString:@"⌘V 粘图"].location != NSNotFound;
         [self logInteraction:inputOk
-                      format:@"multi-line transparent plain-text input 13pt, smart quotes off, "
+                      format:@"multi-line transparent plain-text input 15pt, smart quotes off, "
                              @"footer hints + accent send pill, send disabled when empty"];
     }
 
@@ -3117,9 +3144,9 @@ static NSImage *qb_make_test_image(void) {
         [self setFieldText:@"hello"];
         [self layoutContent];
         [self logInteraction:(fabs(NSHeight([_panel frame]) - minCardHeight) < 1.5)
-                      format:@"single-line input returns the card to its 152pt minimum "
+                      format:@"single-line input returns the card to its %.0fpt minimum "
                              @"(card=%.0fpt)",
-                             NSHeight([_panel frame])];
+                             minCardHeight, NSHeight([_panel frame])];
     }
 
     /* 7. Shift+Enter inserts a newline and never submits; plain Enter sends. */

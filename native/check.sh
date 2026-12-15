@@ -345,7 +345,7 @@ interaction_assert "multi-line auto-grow to 5 lines + scroll" 'auto-grows to 5 l
 interaction_assert "Shift+Enter newline without SUBMIT" 'Shift\+Enter inserts a newline, no SUBMIT'
 interaction_assert "Enter -> sending state" 'Enter -> one SUBMIT \+ sending: input disabled, spinner, panel open'
 interaction_assert "motion budget <= 250ms" 'motion open=180ms close=120ms sent=150ms \(all <= 250ms\)'
-interaction_assert "material card radius 16, single shadow, no border" 'card material=popover radius=16 masks=YES outer-border=none'
+interaction_assert "material card radius 20, single shadow, no border" 'card material=popover radius=20 masks=YES outer-border=none'
 interaction_assert "position remembered via NSUserDefaults" 'origin remembered in NSUserDefaults key quickbar.popup.origin'
 
 # ---------------------------------------------------------------------------
@@ -590,14 +590,15 @@ fi
 design_fail=""
 grep -q 'NSVisualEffectView' "$SRC" || design_fail="$design_fail material"
 grep -q 'NSVisualEffectMaterialPopover' "$SRC" || design_fail="$design_fail popover"
-grep -q 'kQBCardCornerRadius = 16.0' "$SRC" || design_fail="$design_fail radius16"
+grep -q 'kQBCardCornerRadius = 20.0' "$SRC" || design_fail="$design_fail radius20"
 grep -q 'setMasksToBounds:YES' "$SRC" || design_fail="$design_fail rounded-mask"
+grep -q 'setContentView:_cardContainer' "$SRC" || design_fail="$design_fail rounded-shadow-wrapper"
 grep -q 'setHasShadow:YES' "$SRC" || design_fail="$design_fail shadow"
 grep -q 'setBorderWidth' "$SRC" && design_fail="$design_fail outer-border"
 grep -q 'kQBOpenDurationMs = 180' "$SRC" || design_fail="$design_fail open180"
 grep -q 'kQBCloseDurationMs = 120' "$SRC" || design_fail="$design_fail close120"
 grep -q 'kQBSentHoldMs = 150' "$SRC" || design_fail="$design_fail sent150"
-grep -q 'kQBInputFontSize = 13.0' "$SRC" || design_fail="$design_fail input17"
+grep -q 'kQBInputFontSize = 15.0' "$SRC" || design_fail="$design_fail input15"
 grep -q 'kQBControlFontSize = 13.0' "$SRC" || design_fail="$design_fail controls13"
 grep -q 'kQBHintFontSize = 11.5' "$SRC" || design_fail="$design_fail hints11.5"
 grep -q 'kQBSmallLabelFontSize = 11.0' "$SRC" || design_fail="$design_fail pills11"
@@ -618,7 +619,7 @@ grep -q 'togglePanel' "$SRC" || design_fail="$design_fail toggle"
 grep -q 'kQBMaxImages = 4' "$SRC" || design_fail="$design_fail max4-images"
 grep -q 'pasteFromPasteboard' "$SRC" || design_fail="$design_fail paste-image"
 if [ -z "$design_fail" ]; then
-    pass "design: material card, 16pt radius, single shadow, no outer border, motion, type scale, pill chevrons, multi-line input, semantic colors, position key, toggle/outside-click, 4-image paste"
+    pass "design: material card, 20pt radius, clipped shadow wrapper, single shadow, no outer border, motion, type scale, pill chevrons, multi-line input, semantic colors, position key, toggle/outside-click, 4-image paste"
 else
     fail "design constants/implementation" "missing:$design_fail"
 fi
